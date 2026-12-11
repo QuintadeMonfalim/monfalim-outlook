@@ -1,0 +1,62 @@
+/* Painel "Preparar resposta" — mesmas cores da janela do programa clássico. */
+:root {
+  --fundo: #f3f1ec; --texto: #1f2a24; --suave: #5f6b64; --borda: #d9d6cf;
+  --cab: #2c4a3b; --cab-texto: #c9d8cf; --verde: #2e6b47; --verde-claro: #e3efe7;
+  --ambar: #b7791f; --ambar-claro: #fbf1dc; --vermelho: #b3261e; --vermelho-claro: #fbe4e2;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 13px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--texto); background: var(--fundo); }
+#app { display: flex; flex-direction: column; min-height: 100%; }
+
+.cab { background: var(--cab); color: #fff; padding: 12px 16px 14px; }
+.cab .marca { font-size: 11px; letter-spacing: .04em; color: var(--cab-texto); }
+.cab .cliente { font-size: 18px; margin: 2px 0; overflow-wrap: anywhere; }
+.cab .resumo { color: var(--cab-texto); font-size: 12px; overflow-wrap: anywhere; }
+
+.corpo { flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.cartoes { display: flex; flex-direction: column; gap: 10px; }
+.notas-antes, .notas-depois { display: flex; flex-direction: column; gap: 10px; }
+
+.cartao { background: #fff; border: 1px solid var(--borda); border-left: 4px solid var(--verde); border-radius: 3px; padding: 10px 12px; }
+.cartao.falta { border-left-color: var(--ambar); background: #fffdf8; }
+.cartao h2 { font-size: 14px; margin: 0 0 4px; font-weight: 600; }
+.cartao .ajuda { color: var(--suave); margin: 0 0 8px; white-space: pre-line; font-size: 12px; }
+.cartao .erro { color: var(--vermelho); margin: 4px 0 0; font-size: 12px; }
+.cartao .erro:empty { display: none; }
+
+.opcoes { display: flex; flex-direction: column; gap: 6px; }
+.opcoes.lado { flex-direction: row; }
+.opcao { text-align: left; font: inherit; padding: 7px 10px; background: #fff; border: 1px solid var(--borda); border-radius: 3px; cursor: pointer; color: var(--texto); }
+.opcoes.lado .opcao { flex: 1; text-align: center; }
+.opcao:hover { border-color: var(--verde); }
+.opcao.escolhida { background: var(--verde); border-color: var(--verde); color: #fff; }
+.caixa { width: 100%; font: inherit; padding: 7px 8px; border: 1px solid var(--borda); border-radius: 3px; }
+.caixa:focus, .opcao:focus-visible, button:focus-visible { outline: 2px solid var(--verde); outline-offset: 1px; }
+
+.nota { border: 1px solid var(--borda); border-left: 5px solid var(--borda); background: #fff; padding: 8px 10px; white-space: pre-line; font-size: 12px; overflow-wrap: anywhere; }
+.nota strong { display: block; margin-bottom: 2px; }
+.nota.vermelha { border-left-color: var(--vermelho); background: var(--vermelho-claro); }
+.nota.ambar { border-left-color: var(--ambar); background: var(--ambar-claro); }
+.nota.verde { border-left-color: var(--verde); background: var(--verde-claro); }
+
+/* Rodapé sempre à vista, com o botão */
+.rodape { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--borda); padding: 10px 12px; }
+.linha-rodape { display: flex; align-items: center; gap: 10px; }
+.estado { flex: 1; font-size: 12px; color: var(--suave); }
+.estado.verde { color: var(--verde); } .estado.ambar { color: var(--ambar); } .estado.vermelho { color: var(--vermelho); }
+.principal { font: inherit; font-weight: 600; background: var(--verde); color: #fff; border: 0; border-radius: 3px; padding: 9px 14px; cursor: pointer; white-space: nowrap; }
+.principal:disabled { background: #aab9af; cursor: default; }
+.ligacao { font: inherit; font-size: 12px; background: none; border: 0; padding: 4px 0 0; color: var(--suave); text-decoration: underline; cursor: pointer; }
+.ligacao[hidden] { display: none; }
+
+.mensagem { padding: 24px 16px; }
+.mensagem h1 { font-size: 16px; margin: 0 0 6px; }
+
+/* Modo de teste (fora do Outlook) */
+.teste { padding: 16px; display: flex; flex-direction: column; gap: 10px; max-width: 520px; }
+.teste h1 { font-size: 16px; margin: 0; }
+.teste label { display: flex; flex-direction: column; gap: 3px; font-weight: 600; }
+.teste input[type=text], .teste input:not([type]), .teste textarea { font: inherit; font-weight: 400; padding: 6px; border: 1px solid var(--borda); }
+#resultado { margin: 12px; padding: 12px; background: #fff; border: 1px dashed var(--verde); }
+#resultado h2 { font-size: 14px; margin: 0 0 6px; }
