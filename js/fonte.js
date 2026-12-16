@@ -26,7 +26,7 @@ export function fonteSharePoint(obterToken) {
       modificado: new Date(x.lastModifiedDateTime),
       filhos: () => listar("/drives/" + d + "/items/" + x.id + "/children"),
       ler: async () => {
-        const i = await pedir("/drives/" + d + "/items/" + x.id + "?$select=id,@microsoft.graph.downloadUrl");
+        const i = await pedir("/drives/" + d + "/items/" + x.id);
         const r = await fetch(i["@microsoft.graph.downloadUrl"]);
         if (!r.ok) throw new Error("Não consegui descarregar " + x.name + " (" + r.status + ")");
         return r.arrayBuffer();
