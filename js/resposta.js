@@ -101,15 +101,24 @@ export function frasesDisponibilidade(livres, ocupadas, meses, queDias = "sábad
   if (ocupadas.length > 0)
     f.push(ocupadas.length === 1 ? "Infelizmente, o dia " + dataPorExtenso(ocupadas[0]) + " já se encontra reservado."
                                  : "Infelizmente, os dias " + lista(ocupadas, true) + " já se encontram reservados.");
-  // Vários meses pedidos pelo cliente ("entre maio e outubro"): uma lista, mês a mês.
+  // Vários meses pedidos pelo cliente ("entre maio e outubro"): uma lista, mês a mês, só com os meses que têm dias livres.
   const pedidos = meses.filter((x) => x.pedidoPeloCliente);
   if (pedidos.length >= 2) {
     const ambos = queDias.includes(" e ");
-    f.push("Temos ainda disponíveis os seguintes " + queDias + ":");
-    for (const m of pedidos) {
-      const p = [...m.dias].sort((a, b) => a - b).map((d) => ambos ? d.getDate() + " (" + diaDaSemana(d) + ")" : String(d.getDate()));
-      const l = p.length === 0 ? "sem datas disponíveis" : p.length === 1 ? p[0] : p.slice(0, -1).join(", ") + " e " + p[p.length - 1];
-      f.push("- " + nomeMes(m.mes) + " de " + m.ano + ": " + l);
+    const comDias = pedidos.filter((m) => m.dias.length > 0);
+    if (comDias.length === 0) {
+      const ord = [...pedidos].sort((a, b) => (a.ano * 12 + a.mes) - (b.ano * 12 + b.mes));
+      const i = ord[0], u = ord[ord.length - 1];
+      const periodo = i.ano === u.ano ? nomeMes(i.mes) + " e " + nomeMes(u.mes) + " de " + u.ano
+                                      : nomeMes(i.mes) + " de " + i.ano + " e " + nomeMes(u.mes) + " de " + u.ano;
+      f.push("Infelizmente, já não temos " + (ambos ? "sábados nem domingos" : queDias) + " disponíveis entre " + periodo + ".");
+    } else {
+      f.push("Temos ainda disponíveis os seguintes " + queDias + ":");
+      for (const m of comDias) {
+        const p = [...m.dias].sort((a, b) => a - b).map((d) => ambos ? d.getDate() + " (" + diaDaSemana(d) + ")" : String(d.getDate()));
+        const l = p.length === 1 ? p[0] : p.slice(0, -1).join(", ") + " e " + p[p.length - 1];
+        f.push("- " + nomeMes(m.mes) + " de " + m.ano + ": " + l);
+      }
     }
     meses = meses.filter((x) => !x.pedidoPeloCliente);
   }

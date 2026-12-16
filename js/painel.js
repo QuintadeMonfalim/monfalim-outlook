@@ -467,7 +467,7 @@ export class Painel {
         else html = gerar(linhas, nome, new Date(), this.frases);
       }
       await this.ctx.criarResposta(html, this.anexo ? [this.anexo] : []);
-      this.estado.textContent = "Resposta aberta em rascunho. Confira e envie no Outlook.";
+      this.estado.textContent = "Resposta aberta, como ao carregar em Responder. Confira e envie no Outlook (se fechar, fica nos Rascunhos).";
       this.estado.className = "estado verde";
     } catch (e) {
       this.estado.textContent = "Não consegui preparar a resposta: " + e.message;
