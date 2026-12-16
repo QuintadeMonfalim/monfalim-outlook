@@ -16,7 +16,7 @@ export function fonteSharePoint(obterToken) {
     return r.json();
   }
   async function idDrive() {
-    if (!drive) drive = (await pedir("/sites/" + CONFIG.site + "/drive?$select=id")).id;
+    if (!drive) drive = (await pedir("/sites/" + CONFIG.site + ":/drive?$select=id")).id;
     return drive;
   }
   function item(d, x) {
