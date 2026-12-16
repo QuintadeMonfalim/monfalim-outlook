@@ -74,7 +74,7 @@ export function textoFicha(tipo, d) {
   return [
     "Bom dia,",
     "Conforme combinado, envio em anexo a Ficha de Evento " + evento + quando + ".",
-    "Pedimos que a preencham e nos devolvam por email até 15 dias antes do evento. Os campos a amarelo são o mínimo indispensável para organizarmos o vosso dia; os restantes são facultativos e permitem personalizar ainda mais o evento.",
+    "Pedimos que a preencham e nos devolvam por email até 15 dias antes do evento. Os campos a " + (tipo === Tipo.Casamento ? "verde" : "amarelo") + " são o mínimo indispensável para organizarmos o vosso dia; os restantes são facultativos e permitem personalizar ainda mais o evento.",
     "Qualquer dúvida no preenchimento, estamos à vossa disposição.",
     "Com os melhores cumprimentos,"];
 }
