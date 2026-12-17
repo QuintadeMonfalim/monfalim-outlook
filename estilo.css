@@ -60,3 +60,5 @@ body { font: 13px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--texto); ba
 .teste input[type=text], .teste input:not([type]), .teste textarea { font: inherit; font-weight: 400; padding: 6px; border: 1px solid var(--borda); }
 #resultado { margin: 12px; padding: 12px; background: #fff; border: 1px dashed var(--verde); }
 #resultado h2 { font-size: 14px; margin: 0 0 6px; }
+.ligacoes { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.caixa.numero { max-width: 160px; }
