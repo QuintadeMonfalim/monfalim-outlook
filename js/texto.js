@@ -12,6 +12,24 @@ export function normalizar(s) {
   return semAcentos(s).toLowerCase().replace(/ /g, " ").replace(/\s+/g, " ").trim();
 }
 
+/**
+ * Para comparar rótulos: minúsculas, sem acentos, sem texto entre parênteses, "/" e "|" como espaço.
+ * "N.º de Adultos / (Inclui os noivos)" -> "n.o de adultos"
+ */
+export function normalizarRotulo(s) {
+  if (s == null) return "";
+  return semAcentos(String(s).replace(/\([^)]*\)/g, " ")).toLowerCase().replace(/[\/| ]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** Sim/Não no início do texto. null = não percebido. */
+export function lerSimNao(s) {
+  const n = normalizar(s);
+  if (n.length === 0) return null;
+  if (/^sim\b/.test(n)) return true;
+  if (/^(nao|n\.a\.?|n\/a|-|0)(\b|$)/.test(n)) return false;
+  return null;
+}
+
 export function capitalizar(s) {
   return !s ? s : s.charAt(0).toUpperCase() + s.slice(1);
 }

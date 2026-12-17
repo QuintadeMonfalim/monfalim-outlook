@@ -10,9 +10,12 @@ const GRAPH = "https://graph.microsoft.com/v1.0";
 /** SharePoint, com um token do Microsoft Graph (pedido por obterToken). */
 export function fonteSharePoint(obterToken) {
   let drive = null;
-  async function pedir(url) {
-    const r = await fetch(url.startsWith("http") ? url : GRAPH + url, { headers: { Authorization: "Bearer " + await obterToken() } });
-    if (!r.ok) throw new Error("O SharePoint respondeu " + r.status + (r.status === 403 ? " (sem autorização para ler)" : r.status === 404 ? " (não encontrado)" : ""));
+  async function pedir(url, metodo = "GET", corpo = null, tipo = null) {
+    const headers = { Authorization: "Bearer " + await obterToken() };
+    if (tipo) headers["Content-Type"] = tipo;
+    const r = await fetch(url.startsWith("http") ? url : GRAPH + url, { method: metodo, headers, body: corpo });
+    if (!r.ok) throw new Error("O SharePoint respondeu " + r.status + (r.status === 403 ? " (sem autorização)" : r.status === 404 ? " (não encontrado)" :
+      r.status === 409 ? " (já existe um ficheiro ou pasta com esse nome)" : ""));
     return r.json();
   }
   async function idDrive() {
@@ -31,6 +34,11 @@ export function fonteSharePoint(obterToken) {
         if (!r.ok) throw new Error("Não consegui descarregar " + x.name + " (" + r.status + ")");
         return r.arrayBuffer();
       },
+      // Escrita (só pastas de eventos). "fail": nunca substitui nada que já exista.
+      criarPasta: async (nome) => item(d, await pedir("/drives/" + d + "/items/" + x.id + "/children", "POST",
+        JSON.stringify({ name: nome, folder: {}, "@microsoft.graph.conflictBehavior": "fail" }), "application/json")),
+      enviar: async (nome, bytes) => item(d, await pedir("/drives/" + d + "/items/" + x.id + ":/" + encodeURIComponent(nome) +
+        ":/content?@microsoft.graph.conflictBehavior=fail", "PUT", bytes, "application/octet-stream")),
     };
   }
   async function listar(url) {

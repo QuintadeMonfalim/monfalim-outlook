@@ -95,7 +95,14 @@ export class Painel {
     if (!resp) return this.fim(lista);
 
     if (resp === "contas") {
-      this.bloqueios.push("As contas do evento ainda não estão disponíveis no novo Outlook. Por agora, use o botão \"Preparar resposta\" no Outlook clássico.");
+      if (!ctx.abrirContas) this.bloqueios.push("As contas do evento não estão disponíveis aqui.");
+      else if (!ctx.temFicha && !ctx.anexoEmail)
+        this.bloqueios.push("Este email não tem a ficha do evento (anexo Word .docx). Abra o email com a ficha preenchida e carregue outra vez no botão.");
+      else {
+        this.tituloPrevia = "Contas do evento";
+        this.previa = ["Ao carregar em \"Fazer as contas\", leio a ficha anexada e os preços da pasta 01, e mostro as dúvidas a confirmar.",
+          "No fim, abre-se a proposta de email em rascunho (nunca é enviada)."];
+      }
       return this.fim(lista);
     }
 
@@ -432,6 +439,7 @@ export class Painel {
       case "ementas": return !!this.modelo;
       case "reserva": return !!this.modelo && !!this.dataEvento;
       case "ficha": return this.tipo !== Tipo.Desconhecido;
+      case "contas": return !!this.ctx.abrirContas && (!!this.ctx.temFicha || !!this.ctx.anexoEmail);
       default: return false;
     }
   }
@@ -443,7 +451,9 @@ export class Painel {
     else if (!this.resposta) { e.textContent = "Escolha a resposta a preparar."; e.className = "estado ambar"; }
     else if (this.falta > 0) { e.textContent = this.falta === 1 ? "Falta responder a 1 pergunta." : "Falta responder a " + this.falta + " perguntas."; e.className = "estado ambar"; }
     else if (!ok) { e.textContent = "Ainda não é possível criar a resposta."; e.className = "estado ambar"; }
+    else if (this.resposta === "contas") { e.textContent = "Pronto para fazer as contas."; e.className = "estado verde"; }
     else { e.textContent = "Tudo pronto. Confira e crie a resposta."; e.className = "estado verde"; }
+    this.botao.textContent = this.resposta === "contas" ? "Fazer as contas" : "Criar resposta";
     this.botao.disabled = !ok || this.aCriar;
   }
 
@@ -455,6 +465,14 @@ export class Painel {
     if (this.botao.disabled) return;
     this.aCriar = true;
     this.botao.disabled = true;
+    if (this.resposta === "contas") {
+      this.estado.textContent = "A ler a ficha e os preços…";
+      this.estado.className = "estado";
+      try { await this.ctx.abrirContas(); }
+      catch (e) { this.estado.textContent = "Não consegui abrir as contas: " + e.message; this.estado.className = "estado vermelho"; }
+      finally { this.aCriar = false; this.botao.disabled = false; }
+      return;
+    }
     this.estado.textContent = "A preparar a resposta…";
     try {
       const nome = this.valor(Q_NOME) || "";
