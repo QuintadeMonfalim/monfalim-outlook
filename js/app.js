@@ -13,7 +13,7 @@ import { lerFicha } from "./ficha.js";
 import { recolherRegras, lerCatalogo } from "./catalogo.js";
 import { lerConfiguracao } from "./configuracao.js";
 import { anexosEml, deBase64 } from "./eml.js";
-import { encontrarDestino, descreverDestino, guardar, nomeFicha, nomeComprovativo, pareceComprovativo, juntarSemRepetir } from "./pastaEvento.js";
+import { encontrarDestino, guardarEm, caminho, nomeFicha, nomeComprovativo, pareceComprovativo, juntarSemRepetir } from "./pastaEvento.js";
 import { comprovativosNoCorreio } from "./correio.js";
 import { ddmmaaaa } from "./texto.js";
 
@@ -86,17 +86,20 @@ function mostrar(base, lidos, obterFicha, criarRascunho, procurarComprovativos, 
  */
 async function prepararArrumacao(lidos, ficha, ficheiro, remetente, procurarComprovativos, gravar) {
   const d = await encontrarDestino(numerada(lidos.topo, "03"), ficha);
-  if (d.problema) return { linhas: ["Não vou guardar a ficha na pasta do evento: " + d.problema], guardar: null };
+  if (d.problema) return { problema: d.problema };
   const docs = [{ nome: nomeFicha(ficha, ficheiro.nome), conteudo: ficheiro.bytes, descricao: "Ficha" }];
   const enderecos = [...new Set([...ficha.emails, ...(remetente ? [remetente] : [])].map((e) => e.trim().toLowerCase()).filter((e) => e))];
   const avisos = [];
   try { await procurarComprovativos(enderecos, docs); }
-  catch (e) { avisos.push("(Não consegui procurar comprovativos no correio: " + e.message + ")"); }
-  const linhas = ["Ao criar a proposta, guardo na pasta do evento " + descreverDestino(d) + ":", ...docs.map((x) => "• " + x.nome)];
-  if (docs.length === 1 && !avisos.length) linhas.push("(Não encontrei comprovativos de pagamento nos emails dos noivos.)");
-  linhas.push(...avisos);
-  if (!gravar) linhas.push("(Modo de teste: nada é gravado.)");
-  return { linhas, guardar: gravar ? () => guardar(d, docs) : async () => ["(teste: nada foi gravado)"] };
+  catch (e) { avisos.push("Não consegui procurar comprovativos no correio: " + e.message); }
+  if (docs.length === 1 && !avisos.length) avisos.push("Não encontrei comprovativos de pagamento nos emails dos noivos.");
+  if (!gravar) avisos.push("Modo de teste: nada é gravado.");
+  // O painel mostra a pasta e os documentos; o funcionário confirma ou corrige antes de gravar.
+  return {
+    destino: d, docs, avisos, teste: !gravar,
+    guardar: gravar ? (nomePasta, escolhidos) => guardarEm(d, nomePasta, escolhidos)
+      : async (nomePasta, escolhidos) => escolhidos.map((x) => "• " + x.nome),
+  };
 }
 
 // ------------------------------------------------------------------ dentro do Outlook

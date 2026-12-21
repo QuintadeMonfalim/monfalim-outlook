@@ -8,6 +8,7 @@ import { lerCatalogo, fonte, Iva } from "./catalogo.js";
 import { preparar, acrescentarPrecosDoModelo, TipoQuestao, Q } from "./preparacao.js";
 import { P, obterEpoca, Epoca } from "./calculo.js";
 import { gerarEmailContas } from "./emailContas.js";
+import { caminho, nomePastaValido } from "./pastaEvento.js";
 
 const Q_VERSAO = "__VERSAO";
 
@@ -55,11 +56,23 @@ export class PainelContas {
     this.zonaPasta = el("div", "notas-depois");
     this.corpo.append(this.zonaNotas, this.zonaCartoes, this.zonaPasta, this.zonaRegras);
     // Pasta do evento (ficha e comprovativos): prepara-se já, grava-se só ao criar a proposta.
+    // O funcionário vê a pasta e os documentos e pode corrigir (outra pasta, outro nome, tirar documentos, não guardar).
     if (this.ctx.arrumacao) {
-      this.desenharPasta(["A procurar a pasta do evento e os comprovativos de pagamento…"]);
+      this.resultadoPasta = ["A procurar a pasta do evento e os comprovativos de pagamento…"];
+      this.desenharPasta();
       this.arrumacao = this.ctx.arrumacao
-        .catch((e) => ({ linhas: ["Não vou guardar a ficha na pasta do evento: " + e.message], guardar: null }))
-        .then((a) => { this.desenharPasta(a.linhas); return a; });
+        .catch((e) => ({ problema: e.message }))
+        .then((a) => {
+          this.arr = a;
+          this.resultadoPasta = null;
+          if (!a.problema) {
+            const d = a.destino;
+            this.escolhaPasta = { modo: d.varias ? "outra" : "aqui", outra: "", novaNome: d.nova ? d.nome : d.sugestao, marcados: a.docs.map(() => true) };
+          }
+          this.desenharPasta();
+          if (this.lista) this.desenharEstado();
+          return a;
+        });
     }
     const rod = el("footer", "rodape");
     this.estado = el("div", "estado");
@@ -248,17 +261,131 @@ export class PainelContas {
     this.zonaRegras = z;
   }
 
-  desenharPasta(linhas) {
+  // ------------------------------------------------------------------ pasta do evento
+
+  /** Onde guardar, segundo a escolha: { nome, nova } ; null = não guardar ; undefined = falta escolher / nome inválido. */
+  alvoPasta() {
+    const a = this.arr, s = this.escolhaPasta;
+    if (!a || a.problema || !s) return null;
+    if (s.modo === "nao" || !s.marcados.some((m) => m)) return null;
+    const d = a.destino;
+    const nova = () => { const n = nomePastaValido(s.novaNome); return n ? { nome: n, nova: !d.pastasDoAno.some((p) => p.nome.toLowerCase() === n.toLowerCase()) } : undefined; };
+    if (s.modo === "aqui") return d.nova ? nova() : { nome: d.nome, nova: false };
+    if (s.outra === "") return undefined;
+    if (s.outra === "__nova") return nova();
+    return { nome: s.outra, nova: false };
+  }
+
+  pastaEmFalta() { return !!this.escolhaPasta && !this.guardado && this.alvoPasta() === undefined; }
+
+  desenharPasta() {
     const z = el("div", "notas-depois");
-    z.append(nota("Pasta do evento", linhas.join("\n"), "neutra"));
+    const a = this.arr;
+    if (this.resultadoPasta) z.append(nota("Pasta do evento", this.resultadoPasta.join("\n"), "neutra"));
+    else if (a && a.problema) z.append(nota("Pasta do evento", "Não vou guardar a ficha na pasta do evento: " + a.problema + "\nGuarde os documentos à mão.", "ambar"));
+    else if (a) z.append(this.cartaoPasta());
     this.zonaPasta.replaceWith(z);
     this.zonaPasta = z;
   }
 
+  cartaoPasta() {
+    const a = this.arr, d = a.destino, s = this.escolhaPasta;
+    const cartao = el("section", "cartao pasta-evento");
+    const dia = ddmmaaaa(new Date(+d.prefixo.slice(0, 4), +d.prefixo.slice(5, 7) - 1, +d.prefixo.slice(8, 10)));
+    const titulo = d.varias ? "Pasta do evento: há várias pastas para " + dia + ". Qual é a deste evento?"
+      : d.nova ? "Pasta do evento: ainda não existe. Vou criar uma nova" : "Pasta do evento: encontrei a pasta";
+    cartao.append(el("h2", null, titulo));
+    cartao.append(el("p", "ajuda", d.varias ? "Pastas desse dia: " + d.candidatas.map((p) => p.nome).join(" · ")
+      : d.nova ? "Em " + caminho(d) + ". Pode corrigir o nome (deve começar pela data, " + d.prefixo + ")." : caminho(d, d.nome)));
+
+    // Escolha: aqui / outra pasta / não guardar
+    const ops = [];
+    if (!d.varias) ops.push(["aqui", d.nova ? "Criar esta pasta" : "Guardar aqui"]);
+    ops.push(["outra", d.varias ? "Escolher a pasta" : "Escolher outra pasta"], ["nao", "Não guardar nada"]);
+    const g = el("div", "opcoes");
+    for (const [v, t] of ops) {
+      const b = el("button", "opcao" + (s.modo === v ? " escolhida" : ""), t);
+      b.type = "button";
+      b.onclick = () => { s.modo = v; this.desenharPasta(); this.desenharEstado(); };
+      g.append(b);
+    }
+    cartao.append(g);
+
+    const caixaNome = () => {
+      const i = el("input", "caixa");
+      i.type = "text"; i.value = s.novaNome || ""; i.setAttribute("aria-label", "Nome da pasta nova");
+      i.oninput = () => { s.novaNome = i.value; this.avisoNome(cartao); this.desenharEstado(); cartao.classList.toggle("falta", this.pastaEmFalta()); };
+      return i;
+    };
+    if (s.modo === "aqui" && d.nova) cartao.append(caixaNome());
+    if (s.modo === "outra") {
+      const sel = el("select", "caixa");
+      sel.setAttribute("aria-label", "Pasta do evento");
+      const opcao = (v, t) => { const o = el("option", null, t); o.value = v; return o; };
+      sel.append(opcao("", "— escolha a pasta —"));
+      if (d.candidatas.length) {
+        const grupo = el("optgroup"); grupo.label = "Pastas de " + dia;
+        for (const p of d.candidatas) grupo.append(opcao(p.nome, p.nome));
+        sel.append(grupo);
+      }
+      const outras = d.pastasDoAno.filter((p) => !d.candidatas.includes(p));
+      if (outras.length) {
+        const grupo = el("optgroup"); grupo.label = "Outras pastas de " + d.ano;
+        for (const p of outras) grupo.append(opcao(p.nome, p.nome));
+        sel.append(grupo);
+      }
+      sel.append(opcao("__nova", "Criar uma pasta nova…"));
+      sel.value = s.outra;
+      sel.onchange = () => { s.outra = sel.value; this.desenharPasta(); this.desenharEstado(); };
+      cartao.append(sel);
+      if (s.outra === "__nova") cartao.append(caixaNome());
+    }
+    cartao.append(el("p", "erro aviso-nome"));
+
+    // Documentos (cada um pode ser tirado)
+    if (s.modo !== "nao") {
+      const lista = el("div", "docs-pasta");
+      lista.append(el("p", "ajuda", "Ao criar a proposta, guardo estes documentos (tire o visto aos que não são deste evento):"));
+      a.docs.forEach((doc, k) => {
+        const l = el("label", "doc-pasta");
+        const c = el("input"); c.type = "checkbox"; c.checked = s.marcados[k];
+        c.onchange = () => { s.marcados[k] = c.checked; this.desenharEstado(); cartao.classList.toggle("falta", this.pastaEmFalta()); };
+        l.append(c, el("span", null, doc.nome));
+        lista.append(l);
+      });
+      cartao.append(lista);
+    }
+    if (a.avisos.length) cartao.append(el("p", "ajuda", a.avisos.join("\n")));
+    cartao.classList.toggle("falta", this.pastaEmFalta());
+    this.avisoNome(cartao);
+    return cartao;
+  }
+
+  /** Avisos sobre o nome da pasta nova (vazio, já existe, não começa pela data). */
+  avisoNome(cartao) {
+    const p = cartao.querySelector(".aviso-nome");
+    if (!p) return;
+    const s = this.escolhaPasta, d = this.arr.destino;
+    const comNome = (s.modo === "aqui" && d.nova) || (s.modo === "outra" && s.outra === "__nova");
+    let t = "";
+    if (comNome) {
+      const n = nomePastaValido(s.novaNome);
+      if (!n) t = "Escreva o nome da pasta.";
+      else if (d.pastasDoAno.some((x) => x.nome.toLowerCase() === n.toLowerCase())) t = "Já existe uma pasta com este nome: guardo lá.";
+      else if (!n.startsWith(d.prefixo)) t = "Atenção: o nome não começa pela data do evento (" + d.prefixo + ").";
+    }
+    p.textContent = t;
+  }
+
   desenharEstado() {
+    if (!this.lista || !this.prep) return;
     const falta = this.lista.filter((q) => this.valorValido(q) == null).length;
     const p = this.prep, e = this.estado;
     if (p.bloqueios.length) { e.textContent = "Há um problema a resolver (ver a vermelho)."; e.className = "estado vermelho"; }
+    else if (this.pastaEmFalta() && falta === 0 && p.concluido) {
+      e.textContent = "Falta escolher a pasta do evento (ou \"Não guardar nada\")."; e.className = "estado ambar";
+      this.pronto = false; this.botao.disabled = true; return;
+    }
     else if (falta > 0 || !p.concluido) {
       const n = Math.max(falta, 1);
       e.textContent = n === 1 ? "Falta responder a 1 pergunta (marcada com •)." : "Falta responder a " + n + " perguntas (marcadas com •).";
@@ -282,11 +409,30 @@ export class PainelContas {
       // Primeiro guarda os documentos (o painel pode fechar quando o rascunho se abre).
       let pasta = "";
       if (this.arrumacao) {
-        this.estado.textContent = "A guardar a ficha na pasta do evento…";
         const a = await this.arrumacao;
-        if (a.guardar && !this.guardado) {
-          try { this.desenharPasta(["Guardado na pasta do evento:", ...await a.guardar()]); this.guardado = true; pasta = " Documentos guardados na pasta do evento."; }
-          catch (e) { this.desenharPasta(["Não consegui guardar os documentos na pasta do evento: " + e.message, "Guarde-os à mão."]); pasta = " Atenção: os documentos NÃO foram guardados na pasta do evento."; }
+        if (!a.problema && !this.guardado) {
+          const alvo = this.alvoPasta();
+          if (alvo === undefined) { this.desenharEstado(); return; }
+          if (alvo === null) { pasta = " Os documentos não foram guardados na pasta do evento (escolheu não guardar)."; }
+          else {
+            this.estado.textContent = "A guardar os documentos na pasta do evento…";
+            const escolhidos = a.docs.filter((x, k) => this.escolhaPasta.marcados[k]);
+            try {
+              const r = await a.guardar(alvo.nome, escolhidos);
+              if (a.teste) {
+                this.resultadoPasta = ["(Modo de teste: nada foi gravado.) Guardaria em " + caminho(a.destino, alvo.nome) + (alvo.nova ? " (pasta nova)" : "") + ":", ...r];
+                pasta = " (Teste: os documentos não foram gravados.)";
+              } else {
+                this.resultadoPasta = ["Guardado em " + caminho(a.destino, alvo.nome) + ":", ...r];
+                pasta = " Documentos guardados na pasta do evento.";
+              }
+              this.guardado = true;
+            } catch (e) {
+              this.resultadoPasta = ["Não consegui guardar os documentos na pasta do evento: " + e.message, "Guarde-os à mão."];
+              pasta = " Atenção: os documentos NÃO foram guardados na pasta do evento.";
+            }
+            this.desenharPasta();
+          }
         }
       }
       const texto = await this.ctx.criarRascunho(proposta, this.prep);

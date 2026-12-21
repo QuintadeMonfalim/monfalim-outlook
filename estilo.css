@@ -44,6 +44,13 @@ body { font: 500 13px/1.5 var(--letra); color: var(--carvao); background: var(--
 .opcao.escolhida { background: var(--salva-claro); border-color: var(--salva); color: var(--musgo); font-weight: 700; box-shadow: inset 0 0 0 1px var(--salva); }
 .caixa { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--linha); border-radius: 8px; background: #fff; color: var(--carvao); }
 .caixa.numero { max-width: 160px; }
+select.caixa { appearance: auto; cursor: pointer; }
+.pasta-evento .opcoes, .pasta-evento > .caixa { margin-bottom: 8px; }
+.docs-pasta { margin-top: 4px; border-top: 1px solid var(--linha); padding-top: 8px; }
+.docs-pasta .ajuda { margin-bottom: 6px; }
+.doc-pasta { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0; cursor: pointer; overflow-wrap: anywhere; }
+.doc-pasta input { margin-top: 3px; accent-color: var(--musgo); flex: none; }
+.erro.aviso-nome { color: var(--ambar); }
 .caixa:focus { border-color: var(--salva); outline: none; box-shadow: 0 0 0 3px var(--salva-claro); }
 .opcao:focus-visible, button:focus-visible { outline: 2px solid var(--salva); outline-offset: 2px; }
 
