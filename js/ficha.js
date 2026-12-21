@@ -5,6 +5,8 @@
 import { lerDocx } from "./docx.js";
 import { normalizar, normalizarRotulo, lerSimNao, diaDaSemana, ddmmaaaa, data as novaData, diasNoMes } from "./texto.js";
 
+const MESES_FICHA = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
 const ROTULOS = [
   ["evento", "evento", true, "Evento"],
   ["data", "data", true, "Data"],
@@ -126,7 +128,12 @@ function interpretar(f, v) {
 
   const dt = primeiro(v, "data");
   if (dt != null) {
-    const m = /(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(\d{4})/.exec(dt);
+    let m = /(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(\d{4})/.exec(dt);
+    // Também por extenso: "28 Novembro 2026", "28 de novembro de 2026"
+    if (!m) {
+      const x = /(\d{1,2})\s*(?:de\s+)?(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s*(?:de\s+)?(\d{4})/.exec(normalizar(dt));
+      if (x) m = [x[0], x[1], String(MESES_FICHA.indexOf(x[2]) + 1), x[3]];
+    }
     if (m) {
       const a = +m[3], me = +m[2], di = +m[1];
       if (me >= 1 && me <= 12 && di >= 1 && di <= diasNoMes(a, me)) f.data = novaData(a, me, di);
@@ -203,8 +210,8 @@ function lerTotais(f, doc) {
     if (!n.includes("final") || !n.includes("convidados")) continue;
     const c = /(\d+)\s*convidados/.exec(n);
     if (c) f.convidadosFinal = parseInt(c[1], 10);
-    const pg = /(\d+)\s*pagantes/.exec(n);
-    if (pg) f.pagantesFinal = parseInt(pg[1], 10);
+    const pg = /(\d+(?:[.,]\d+)?)\s*pagantes/.exec(n);   // pode ter meio: "114,5 pagantes"
+    if (pg) f.pagantesFinal = pg[1].replace(",", ".");
     f.campos.unshift({ rotulo: "Totais", valor: p.trim().replace(/^N\.?º?\s*final\s*\(vinculativo\):\s*/i, "") });
     break;
   }

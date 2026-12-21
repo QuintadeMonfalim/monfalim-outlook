@@ -261,7 +261,7 @@ export class PainelContas {
     if (p.bloqueios.length) { e.textContent = "Há um problema a resolver (ver a vermelho)."; e.className = "estado vermelho"; }
     else if (falta > 0 || !p.concluido) {
       const n = Math.max(falta, 1);
-      e.textContent = n === 1 ? "Falta responder a 1 pergunta (a amarelo)." : "Falta responder a " + n + " perguntas (a amarelo).";
+      e.textContent = n === 1 ? "Falta responder a 1 pergunta (marcada com •)." : "Falta responder a " + n + " perguntas (marcadas com •).";
       e.className = "estado ambar";
     } else { e.textContent = "Tudo respondido. Confirme os valores e crie a proposta."; e.className = "estado verde"; }
     this.pronto = p.concluido && falta === 0;

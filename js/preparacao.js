@@ -397,7 +397,7 @@ function observacoes(x) {
   for (const a of f.avisos) p.avisos.push("Ficha: " + a);
   for (const pr of f.problemas) p.avisos.push("Ficha: " + pr);
   if (f.pagantesFinal != null && p.calculo && !p.calculo.pagantesEquivalentes.igual(f.pagantesFinal))
-    p.avisos.push("A ficha diz " + f.pagantesFinal + " pagantes, mas o cálculo dá " + p.calculo.pagantesEquivalentes.numero() + ".");
+    p.avisos.push("A ficha diz " + String(f.pagantesFinal).replace(".", ",") + " pagantes, mas o cálculo dá " + p.calculo.pagantesEquivalentes.numero() + ".");
   if (f.vinhoTexto) p.observacoes.push("Vinho (ficha): " + f.vinhoTexto);
   if (f.observacoesExtras && lerSimNao(f.observacoesExtras) !== false && normalizar(f.observacoesExtras) !== "n/a")
     p.observacoes.push("Observações/extras (ficha): " + f.observacoesExtras);
