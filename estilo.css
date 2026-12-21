@@ -20,6 +20,7 @@ body { font: 500 13px/1.5 var(--letra); color: var(--carvao); background: var(--
 .cab::after { content: ""; position: absolute; left: 50%; bottom: -1px; width: 56px; margin-left: -28px; border-bottom: 2px solid var(--salva); }
 .cab .marca { font: 600 10.5px/1.2 var(--titulo); letter-spacing: .22em; text-transform: uppercase; color: var(--salva); }
 .cab .cliente { font: 600 19px/1.25 var(--titulo); letter-spacing: .03em; margin: 6px 0 4px; color: var(--carvao); overflow-wrap: anywhere; }
+.cab .cliente.email { font: 700 14px/1.35 var(--letra); letter-spacing: 0; }
 .cab .resumo { color: var(--suave); font-size: 12px; overflow-wrap: anywhere; }
 
 .corpo { flex: 1; padding: 14px 14px 18px; display: flex; flex-direction: column; gap: 12px; }
@@ -57,8 +58,9 @@ body { font: 500 13px/1.5 var(--letra); color: var(--carvao); background: var(--
 
 /* Rodapé sempre à vista, com o botão */
 .rodape { position: sticky; bottom: 0; background: rgba(255, 255, 255, .97); border-top: 1px solid var(--linha); padding: 12px 14px 10px; }
-.linha-rodape { display: flex; align-items: center; gap: 12px; }
-.estado { flex: 1; font-size: 12px; color: var(--suave); }
+.linha-rodape { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.estado { flex: 1 1 170px; font-size: 12px; color: var(--suave); }
+.linha-rodape .principal { margin-left: auto; }
 .estado.verde { color: var(--musgo); } .estado.ambar { color: var(--ambar); } .estado.vermelho { color: var(--vermelho); }
 .principal { font: 700 12.5px/1 var(--letra); letter-spacing: .03em; background: var(--musgo); color: #fff; border: 0; border-radius: 999px; padding: 11px 18px; cursor: pointer; white-space: nowrap; transition: background .15s; }
 .principal:hover:not(:disabled) { background: #4b5347; }

@@ -53,7 +53,8 @@ export class Painel {
     raiz.innerHTML = "";
     const cab = el("header", "cab");
     cab.append(el("div", "marca", "QUINTA DE MONFALIM · PREPARAR RESPOSTA"),
-               el("div", "cliente", this.ctx.nomeCliente || this.ctx.emailCliente || "Cliente"),
+               el("div", /@/.test(this.ctx.nomeCliente || this.ctx.emailCliente || "") ? "cliente email" : "cliente",
+                  this.ctx.nomeCliente || this.ctx.emailCliente || "Cliente"),
                el("div", "resumo", resumo(this.ctx, this.p)));
     this.corpo = el("main", "corpo");
     const rod = el("footer", "rodape");
