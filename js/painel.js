@@ -419,10 +419,15 @@ export class Painel {
   desenharNotas() {
     const msg = this.p.mensagem.length > 1200 ? this.p.mensagem.slice(0, 1200) + " …" : this.p.mensagem;
     const antes = el("div", "notas-antes"), depois = el("div", "notas-depois");
-    antes.append(nota("Mensagem do cliente", msg || "(sem texto)", "neutra"));
     if (this.bloqueios.length) antes.append(nota("Não é possível criar a resposta", "• " + this.bloqueios.join("\n• "), "vermelha"));
     if (this.avisos.length) antes.append(nota("A ter em conta", "• " + this.avisos.join("\n• "), "ambar"));
     if (this.previa.length) depois.append(nota(this.tituloPrevia, this.previa.join("\n"), "verde"));
+    // A mensagem do cliente já está à vista no Outlook: fica no fim, fechada; abre-se se for preciso.
+    const aberta = this.corpo.querySelector("details.mensagem-cliente")?.open;
+    const d = el("details", "nota neutra mensagem-cliente");
+    if (aberta) d.open = true;
+    d.append(el("summary", null, "Mensagem do cliente"), el("div", null, msg || "(sem texto)"));
+    depois.append(d);
     for (const [cls, novo] of [["notas-antes", antes], ["notas-depois", depois]]) {
       const v = this.corpo.querySelector("." + cls);
       if (v) v.replaceWith(novo);
