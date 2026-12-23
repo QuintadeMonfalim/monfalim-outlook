@@ -41,11 +41,12 @@ async function preparar({ x, modo, html, anexos: comAnexos, avisos, resposta, ob
     const notas = [...avisos];
     if (r.faltam.length) notas.push("Não consegui juntar: " + r.faltam.join(", ") + ". Junte à mão antes de enviar.");
     criado();
-    // Um site não consegue abrir um email na aplicação do Outlook. Por isso não abre nada sozinho: o rascunho está nos Rascunhos.
-    const b = el("button", "", "Abrir na web");
+    // Um site não consegue abrir um email na aplicação do Outlook: abre-se numa janela à parte, e o mesmo rascunho está nos Rascunhos.
+    const aberto = abrirRascunho(r.link);
+    const b = el("button", "", aberto ? "Abrir outra vez" : "Abrir o rascunho");
     b.onclick = () => abrirRascunho(r.link);
     feito.replaceChildren(el("strong", "", "Rascunho criado. Nada foi enviado."),
-      el("p", "", "Na aplicação do Outlook, abra a pasta Rascunhos: é o primeiro da lista (pode demorar uns segundos a aparecer). Junte a assinatura, confira e envie."), ...notas.map((t) => el("p", "alerta", t)), b);
+      el("p", "", (aberto ? "Abriu numa janela à parte." : "O browser não deixou abrir a janela: carregue no botão.") + " Também está na pasta Rascunhos da aplicação do Outlook. Junte a assinatura, confira e envie."), ...notas.map((t) => el("p", "alerta", t)), b);
     feito.hidden = false;
     b.focus();
   }

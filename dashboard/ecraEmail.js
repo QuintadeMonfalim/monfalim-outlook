@@ -239,7 +239,9 @@ function abrirPainel(x, modo) {
   $("p-titulo").textContent = x.nome;
   d.querySelector("iframe")?.remove(); d.append(f);
   f.onload = () => f.contentWindow.abrirResposta({ x, modo, html: modo === "texto" ? (t ? t.html : comLetra(TEXTO[x.etapa](x))) : null, anexos: modo === "texto" && t && t.anexo ? [t.anexo] : [], avisos: modo === "texto" && t ? t.avisos : [], resposta: x.etapa === "pedir" ? "reserva" : null, ...sessao,
-    criado: () => criados.add(x.id), abrirRascunho: (link) => { const w = window.open(link, "_blank"); if (w) w.opener = null; return !!w; }, fechar: () => d.close() });
+    criado: () => criados.add(x.id), abrirRascunho: (link) => { // Uma janela pequena só com o rascunho, como quando o Outlook abre um email à parte.
+      const l = Math.min(1000, screen.availWidth), a = Math.min(820, screen.availHeight);
+      const w = window.open(link, "_blank", `popup,width=${l},height=${a},left=${Math.round((screen.availWidth - l) / 2)},top=${Math.round((screen.availHeight - a) / 2)}`); if (w) w.opener = null; return !!w; }, fechar: () => d.close() });
   d.showModal();
 }
 $("p-fechar").onclick = () => $("painel").close();
