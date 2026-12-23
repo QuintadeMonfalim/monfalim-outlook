@@ -38,7 +38,7 @@ export function correioDe(obterToken) {
 
     /**
      * r: { responderA: id da mensagem | null, html, anexos: [{ nome, ler }], para, cc: [endereços] | undefined, assunto }
-     * Devolve { link, faltam: [nomes dos anexos que não consegui juntar] }.
+     * Devolve { id, link, faltam: [nomes dos anexos que não consegui juntar] }.
      */
     async criarRascunho(r) {
       // Os anexos leem-se primeiro: se o SharePoint falhar, não fica um rascunho a meio.
@@ -56,7 +56,7 @@ export function correioDe(obterToken) {
       } else d = await pedir("/me/messages", "POST", { ...campos, body: { contentType: "HTML", content: r.html } });
       const faltam = [];
       for (const f of ficheiros) try { await anexar(d.id, f.nome, f.bytes); } catch { faltam.push(f.nome); }
-      return { link: endereco(d), faltam };
+      return { id: d.id, link: endereco(d), faltam };
     },
   };
 }

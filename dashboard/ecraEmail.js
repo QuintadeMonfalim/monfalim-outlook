@@ -239,7 +239,7 @@ function abrirPainel(x, modo) {
   $("p-titulo").textContent = x.nome;
   d.querySelector("iframe")?.remove(); d.append(f);
   f.onload = () => f.contentWindow.abrirResposta({ x, modo, html: modo === "texto" ? (t ? t.html : comLetra(TEXTO[x.etapa](x))) : null, anexos: modo === "texto" && t && t.anexo ? [t.anexo] : [], avisos: modo === "texto" && t ? t.avisos : [], resposta: x.etapa === "pedir" ? "reserva" : null, ...sessao,
-    criado: () => criados.add(x.id), abrirRascunho: (link) => { // Uma janela pequena só com o rascunho, como quando o Outlook abre um email à parte.
+    criado: () => criados.add(x.id), abrirNoOutlook: window.dashboardOutlook ? window.dashboardOutlook.abrir : null, abrirRascunho: (link) => { // Uma janela pequena só com o rascunho, como quando o Outlook abre um email à parte.
       const l = Math.min(1000, screen.availWidth), a = Math.min(820, screen.availHeight);
       const w = window.open(link, "_blank", `popup,width=${l},height=${a},left=${Math.round((screen.availWidth - l) / 2)},top=${Math.round((screen.availHeight - a) / 2)}`); if (w) w.opener = null; return !!w; }, fechar: () => d.close() });
   d.showModal();
@@ -249,6 +249,9 @@ $("painel").addEventListener("close", () => { $("painel").querySelector("iframe"
 const cliente = (e) => { const c = e.target.closest("[data-id]"); return c && atuais().find((x) => x.id === c.dataset.id); };
 
 $("v-email").addEventListener("click", async (e) => {
+  // Dentro do Outlook, "Ver o email" abre-o na aplicação.
+  const v = window.dashboardOutlook && e.target.closest("[data-id] a[target]"), vx = v && cliente(e);
+  if (vx && vx.mensagem) { e.preventDefault(); if (!await window.dashboardOutlook.abrir(vx.mensagem.id)) window.open(v.href, "_blank", "noopener"); return; }
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.e) { etapa = b.dataset.e; aberto = null; desenhar(); $("etapas").querySelector(`[data-e=${etapa}]`).focus(); return; }

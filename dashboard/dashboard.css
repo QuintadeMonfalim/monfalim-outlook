@@ -67,7 +67,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:12p
 .linha{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding-block:12px 0;font-size:15px;color:var(--soft)}
 .linha .mal{color:var(--aviso);font-weight:700}
 .lig{background:none;border:0;padding:8px 0;color:var(--az);font-weight:700;text-decoration:underline;text-underline-offset:3px}
-.linha .lig:first-of-type{margin-left:auto}
+.linha .lig:first-of-type{margin-left:auto}.linha .atualizar{margin-left:auto}
 .nd{border-color:#b9c0b2;border-style:dotted;color:var(--soft)}
 .nums .sem{font-size:20px;line-height:1.2;padding-block:11px}
 .conf{padding-block:0 44px}.conf ul{margin:10px 0 0;padding-left:20px;max-width:75ch}.conf li{margin:7px 0}
@@ -121,3 +121,7 @@ select{height:44px;border:1px solid #b9c0b2;border-radius:10px;background:#fff;p
 .aviso button{background:none;border:0;color:#c5dfae;font-weight:700;min-height:44px;padding:0 12px}
 @media(max-width:860px){.par{grid-template-columns:minmax(0,1fr)}#detalhe{display:none}.item .abre{display:block}}
 @media(max-width:900px){.etapas{padding:0;grid-template-columns:minmax(0,1fr)}.etapas button,.etapas [aria-pressed=true]{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;margin:0;padding:10px 16px;border-radius:0;column-gap:6px}.etapas b{grid-row:1/3;font-size:32px;margin:0}.etapas span{line-height:1.25}.etapas [aria-pressed=true]{background:var(--clara)}input[type=search]{flex:1 1 100%}}
+
+/* Dentro do Outlook o espaço é estreito: cabeçalho pequeno e listas em duas colunas, para os clientes aparecerem logo. */
+.no-outlook .topo>img,.no-outlook #hoje{display:none}.no-outlook .topo{padding-block:12px}.no-outlook h1{font-size:28px}
+@media(max-width:900px){.no-outlook .etapas{grid-template-columns:repeat(2,minmax(0,1fr))}.no-outlook .etapas button{grid-template-columns:30px minmax(0,1fr);padding:8px 10px}.no-outlook .etapas b{font-size:24px;grid-row:auto}.no-outlook .etapas small{display:none}.no-outlook .etapas span{font-size:15px}}

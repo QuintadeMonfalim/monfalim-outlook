@@ -27,26 +27,26 @@ function mensagem(titulo, texto, fechar) {
 
 /**
  * o: { x (cliente da lista), modo: "auto" | "rever" | "texto" | "contas", html, anexos e avisos (só em "texto"), resposta: "reserva" | null,
- *      obterToken, conta, teste, criado(), abrirRascunho(link) => conseguiu abrir?, fechar() }
+ *      obterToken, conta, teste, criado(), abrirNoOutlook(id) => promessa (null fora do Outlook), abrirRascunho(link) => conseguiu abrir?, fechar() }
  */
 window.abrirResposta = (o) => {
   addEventListener("keydown", (e) => { if (e.key === "Escape") o.fechar(); });
   preparar(o).catch((e) => mensagem("Não consegui preparar a resposta", e.message, o.fechar));
 };
 
-async function preparar({ x, modo, html, anexos: comAnexos, avisos, resposta, obterToken, conta, teste, criado, abrirRascunho, fechar }) {
+async function preparar({ x, modo, html, anexos: comAnexos, avisos, resposta, obterToken, conta, teste, criado, abrirNoOutlook, abrirRascunho, fechar }) {
   const correio = correioDe(obterToken);
 
-  function pronto(r, avisos = []) {
+  async function pronto(r, avisos = []) {
     const notas = [...avisos];
     if (r.faltam.length) notas.push("Não consegui juntar: " + r.faltam.join(", ") + ". Junte à mão antes de enviar.");
     criado();
     // Um site não consegue abrir um email na aplicação do Outlook: abre-se numa janela à parte, e o mesmo rascunho está nos Rascunhos.
-    const aberto = abrirRascunho(r.link);
-    const b = el("button", "", aberto ? "Abrir outra vez" : "Abrir o rascunho");
+    const naApp = !!abrirNoOutlook && await abrirNoOutlook(r.id), aberto = naApp || !abrirNoOutlook && abrirRascunho(r.link);
+    const b = el("button", "", naApp ? "Não abriu? Abrir noutra janela" : aberto ? "Abrir outra vez" : "Abrir o rascunho");
     b.onclick = () => abrirRascunho(r.link);
     feito.replaceChildren(el("strong", "", "Rascunho criado. Nada foi enviado."),
-      el("p", "", (aberto ? "Abriu numa janela à parte." : "O browser não deixou abrir a janela: carregue no botão.") + " Também está na pasta Rascunhos da aplicação do Outlook. Junte a assinatura, confira e envie."), ...notas.map((t) => el("p", "alerta", t)), b);
+      el("p", "", (naApp ? "Pedi ao Outlook para o abrir." : aberto ? "Abriu numa janela à parte." : "A janela não abriu sozinha: carregue no botão.") + " Também está na pasta Rascunhos da aplicação do Outlook. Junte a assinatura, confira e envie."), ...notas.map((t) => el("p", "alerta", t)), b);
     feito.hidden = false;
     b.focus();
   }
@@ -56,7 +56,7 @@ async function preparar({ x, modo, html, anexos: comAnexos, avisos, resposta, ob
     const alvo = ["follow", "sinal"].includes(x.etapa) ? x.nossa : x.mensagem;
     const r = await correio.criarRascunho({ responderA: alvo.id, para: alvo.para, html, anexos: comAnexos });
     raiz.replaceChildren();
-    return pronto(r, x.etapa === "recibo" ? ["Falta juntar o recibo ao rascunho."] : avisos);
+    return await pronto(r, x.etapa === "recibo" ? ["Falta juntar o recibo ao rascunho."] : avisos);
   }
 
   mensagem("A preparar…", "A ler o email e os documentos da Quinta no SharePoint.");
@@ -92,7 +92,7 @@ async function preparar({ x, modo, html, anexos: comAnexos, avisos, resposta, ob
 
   /** Proposta das contas: resposta a quem enviou a ficha (se foram os noivos) ou email novo. O assunto leva sempre a data do casamento. */
   async function rascunhoContas(p) {
-    pronto(await correio.criarRascunho({ responderA: p.responder && email ? email.id : null, para: p.para, cc: p.cc, assunto: p.assunto, html: p.corpoHtml }));
+    await pronto(await correio.criarRascunho({ responderA: p.responder && email ? email.id : null, para: p.para, cc: p.cc, assunto: p.assunto, html: p.corpoHtml }));
     return "Rascunho das contas criado. Confira e envie no Outlook.";
   }
 
@@ -130,7 +130,7 @@ async function preparar({ x, modo, html, anexos: comAnexos, avisos, resposta, ob
       const r = await correio.criarRascunho({ responderA: email.id, para: alvo.para, html: corpo, anexos: juntar });
       const notas = painel ? painel.avisos : [];
       raiz.replaceChildren();
-      pronto(r, notas);
+      await pronto(r, notas);
     },
   };
   painel = mostrar(raiz, base, lidos, fichaDoEmail, rascunhoContas, procurarComprovativos, !teste);
