@@ -26,35 +26,36 @@ function mensagem(titulo, texto, fechar) {
 }
 
 /**
- * o: { x (cliente da lista), modo: "auto" | "rever" | "texto" | "contas", html (só em "texto"), resposta: "reserva" | null,
- *      obterToken, conta, teste, abrirRascunho(link) => conseguiu abrir?, fechar() }
+ * o: { x (cliente da lista), modo: "auto" | "rever" | "texto" | "contas", html, anexos e avisos (só em "texto"), resposta: "reserva" | null,
+ *      obterToken, conta, teste, criado(), abrirRascunho(link) => conseguiu abrir?, fechar() }
  */
 window.abrirResposta = (o) => {
   addEventListener("keydown", (e) => { if (e.key === "Escape") o.fechar(); });
   preparar(o).catch((e) => mensagem("Não consegui preparar a resposta", e.message, o.fechar));
 };
 
-async function preparar({ x, modo, html, resposta, obterToken, conta, teste, abrirRascunho, fechar }) {
+async function preparar({ x, modo, html, anexos: comAnexos, avisos, resposta, obterToken, conta, teste, criado, abrirRascunho, fechar }) {
   const correio = correioDe(obterToken);
 
   function pronto(r, avisos = []) {
     const notas = [...avisos];
     if (r.faltam.length) notas.push("Não consegui juntar: " + r.faltam.join(", ") + ". Junte à mão antes de enviar.");
-    const aberto = abrirRascunho(r.link);
-    const b = el("button", "", aberto ? "Abrir outra vez" : "Abrir no Outlook");
+    criado();
+    // Um site não consegue abrir um email na aplicação do Outlook. Por isso não abre nada sozinho: o rascunho está nos Rascunhos.
+    const b = el("button", "", "Abrir na web");
     b.onclick = () => abrirRascunho(r.link);
     feito.replaceChildren(el("strong", "", "Rascunho criado. Nada foi enviado."),
-      el("p", "", (aberto ? "Abriu noutro separador." : "Carregue para o abrir.") + " Também está na pasta Rascunhos do Outlook. Junte a assinatura, confira e envie."), ...notas.map((t) => el("p", "alerta", t)), b);
+      el("p", "", "Na aplicação do Outlook, abra a pasta Rascunhos: é o primeiro da lista (pode demorar uns segundos a aparecer). Junte a assinatura, confira e envie."), ...notas.map((t) => el("p", "alerta", t)), b);
     feito.hidden = false;
     b.focus();
   }
 
   if (modo === "texto") {
     mensagem("A criar o rascunho…");
-    const alvo = x.etapa === "recibo" ? x.mensagem : x.nossa;
-    const r = await correio.criarRascunho({ responderA: alvo.id, para: alvo.para, html });
+    const alvo = ["follow", "sinal"].includes(x.etapa) ? x.nossa : x.mensagem;
+    const r = await correio.criarRascunho({ responderA: alvo.id, para: alvo.para, html, anexos: comAnexos });
     raiz.replaceChildren();
-    return pronto(r, x.etapa === "recibo" ? ["Falta juntar o recibo ao rascunho."] : []);
+    return pronto(r, x.etapa === "recibo" ? ["Falta juntar o recibo ao rascunho."] : avisos);
   }
 
   mensagem("A preparar…", "A ler o email e os documentos da Quinta no SharePoint.");

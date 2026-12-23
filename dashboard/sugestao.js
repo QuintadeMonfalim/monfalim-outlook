@@ -32,7 +32,7 @@ export const lerPedido = (x) => interpretar(x.pedidoAssunto, x.pedidoTexto, hoje
 
 /**
  * Prepara a resposta a um cliente. resposta: null (o painel escolhe, como no botão) ou "reserva".
- * Devolve { html, resposta, anexo, avisos: [...] }; html é null se o botão também não conseguisse sem perguntar.
+ * Devolve { html, resposta, anexo: { nome, ler } | null, avisos: [...] }; html é null se o botão também não conseguisse sem perguntar.
  */
 export async function sugerir(x, docs, resposta) {
   let html = null;
@@ -42,7 +42,7 @@ export async function sugerir(x, docs, resposta) {
   });
   if (resposta && painel.valores.RESPOSTA !== resposta) { painel.valores.RESPOSTA = resposta; painel.atualizar(); }
   const perguntas = () => [...painel.cartoes.values()].filter((c) => c.classList.contains("falta")).map((c) => "O botão vai perguntar: " + c.querySelector("h2").textContent);
-  const r = { resposta: painel.resposta, anexo: painel.anexo && painel.anexo.nome, avisos: [...painel.bloqueios, ...perguntas(), ...painel.avisos] };
+  const r = { resposta: painel.resposta, anexo: painel.anexo, avisos: [...painel.bloqueios, ...perguntas(), ...painel.avisos] };
   await painel.criar();
   if (!html && !r.avisos.length) r.avisos.push(painel.estado.textContent);
   return { ...r, html };

@@ -100,6 +100,8 @@ export function lerPortal(m) {
 
 const EVENTO = /casament|casar\b|batizad|baptizad|matrimoni|noiv[oa]s?\b|wedding|baptism|christening|getting married|copo.d.agua|\bevento|aniversari|almoco|jantar|team ?building|\bgala\b|comunhao|bodas/;
 const PEDIDO = /disponib|orcament|cotac|informac|condicoes|precos?\b|valores|ementas?|visita|gostari?a|gostava|procura|interessad|realizam|enquiry|inquiry|quote|availab|looking for|reserva/;
+// No Lixo é mais provável ser publicidade: aí basta parecer um fornecedor.
+const FORNECEDOR = /\b(carros? (classicos?|antigos?|d[ae] noiva)|(os|as|aos|dos) (vossos|seus|vossas|suas) (clientes|noivos|noivas)|saiba mais|orcamento gratuito|a nossa frota|os nossos (autocarros|transfers|veiculos))\b/;
 const NAO_CLIENTE = /candidatura|curriculo|fatura|factura|extrato|encomenda|parceria|parceiro|newsletter|webinar|desconto|promoc|os meus servicos|nossos servicos|nossos produtos|apresentar(-vos|-lhe)?\b.{0,40}(empresa|projeto|servic|produt)|venho .{0,20}propor|proposta de (parceria|animac)|cancelar (a )?subscri|unsubscribe|ver online|no navegador|no browser|view (it )?online|premium|fotografo|videograf|dj\b/;
 const SEM_RESPOSTA = /no.?reply|nao.?responda|newsletter|mailer|notifica|marketing@/;
 
@@ -158,7 +160,26 @@ export function datasDoTexto(texto, quando) {
 
 // ------------------------------------------------------------------ juntar por cliente e decidir
 
-const daQuinta = (e) => e.endsWith(DOMINIO);
+/** Endereços da equipa fora do domínio da Quinta (pessoais ou de outras empresas). */
+let equipa = new Set();
+// "/o=…" é como o Exchange escreve por vezes os endereços de dentro da organização.
+const daQuinta = (e) => e.endsWith(DOMINIO) || e.startsWith("/o=") || equipa.has(e);
+
+/**
+ * Descobre a equipa: os endereços da configuração (EquipaCC) e quem tem o mesmo nome de uma conta da Quinta, mesmo escrevendo de outro endereço.
+ * Os nomes vêm dos próprios emails da Quinta, por isso não há aqui nomes de ninguém.
+ */
+export function reconhecerEquipa(mensagens, daConfiguracao = []) {
+  const nomes = new Set(), partes = (s) => normalizar(s).split(/[^a-z]+/).filter((x) => x.length > 2);
+  for (const m of mensagens) if (m.de.email.endsWith(DOMINIO))
+    for (const p of [m.de, ...m.para]) if (p.email.endsWith(DOMINIO)) { const n = partes(p.nome); if (n.length > 1 && !n.includes("quinta")) nomes.add(n.join(" ")); }
+  const lista = [...nomes].map((n) => n.split(" "));
+  // "Ana Costa" e "Ana Maria Costa" são a mesma pessoa: o primeiro nome igual e os do nome mais curto todos no outro.
+  const igual = (a, b) => { const [c, l] = a.length < b.length ? [a, b] : [b, a]; return c.length > 1 && c[0] === l[0] && c.every((x) => l.includes(x)); };
+  equipa = new Set(daConfiguracao.map((e) => e.trim().toLowerCase()));
+  for (const m of mensagens) for (const p of [m.de, ...m.para])
+    if (p.email && !daQuinta(p.email) && !ePortal(p.email)) { const n = partes(p.nome); if (n.length > 1 && lista.some((x) => igual(x, n))) equipa.add(p.email); }
+}
 const chaveNome = (s) => "nome:" + normalizar(s);
 
 /** Junta as mensagens da mesma conversa, do mesmo endereço ou do mesmo casal do Casamentos.pt. */
@@ -166,6 +187,13 @@ export function agrupar(mensagens) {
   const pai = new Map();
   const raiz = (x) => { if (!pai.has(x)) pai.set(x, x); while (pai.get(x) !== x) { pai.set(x, pai.get(pai.get(x))); x = pai.get(x); } return x; };
   const unir = (a, b) => pai.set(raiz(a), raiz(b));
+  // Quem vai em cópia em conversas de vários clientes (um parceiro, alguém da equipa) não junta esses clientes num só.
+  const escreveu = new Map(), comQuem = new Map(), junta = (mapa, k, v) => (mapa.get(k) || mapa.set(k, new Set()).get(k)).add(v);
+  const deFora = (e) => e && !daQuinta(e) && !ePortal(e);
+  for (const m of mensagens) if (deFora(m.de.email)) junta(escreveu, m.conversa, m.de.email);
+  for (const m of mensagens) if (daQuinta(m.de.email)) for (const p of m.para) if (deFora(p.email))
+    for (const e of escreveu.get(m.conversa) || []) if (e !== p.email) junta(comQuem, p.email, e);
+  const deVarios = (e) => (comQuem.get(e)?.size || 0) >= 3;
   for (const m of mensagens) {
     const c = "conversa:" + m.conversa;
     m.portal = ePortal(m.de.email) ? lerPortal(m) : null;
@@ -174,7 +202,7 @@ export function agrupar(mensagens) {
     if (m.portal) { m.chave = chaveNome(m.portal.nome); raiz(m.chave); if (m.portal.email) unir(m.chave, "email:" + m.portal.email); continue; }
     m.chave = c;
     for (const p of [m.de, ...(daQuinta(m.de.email) ? m.para : [])])
-      if (p.email && !daQuinta(p.email) && !ePortal(p.email) && !SEM_RESPOSTA.test(p.email)) unir(c, "email:" + p.email);
+      if (p.email && !daQuinta(p.email) && !ePortal(p.email) && !SEM_RESPOSTA.test(p.email) && !(p !== m.de && deVarios(p.email))) unir(c, "email:" + p.email);
   }
   // Resposta nossa a um aviso do Casamentos.pt, por email: junta ao casal que está nessa conversa, se for só um.
   const casais = new Map();
@@ -192,7 +220,7 @@ export function eCliente(msgs) {
   const p = msgs.find((m) => !daQuinta(m.de.email));
   if (!p || SEM_RESPOSTA.test(p.de.email)) return false;
   const n = normalizar(p.assunto + " \n " + p.texto);
-  return EVENTO.test(n) && PEDIDO.test(n) && !NAO_CLIENTE.test(n);
+  return EVENTO.test(n) && PEDIDO.test(n) && !NAO_CLIENTE.test(n) && !(p.lixo && FORNECEDOR.test(n));
 }
 
 /**
@@ -298,16 +326,21 @@ const palavras = (s) => normalizar(s).split(/[^a-z]+/).filter(Boolean);
 /** Identificador curto e sem nomes, para guardar as correções no browser. */
 function marca(s) { let a = 5381, b = 52711; for (const c of s) { a = Math.imul(a, 33) ^ c.codePointAt(0); b = Math.imul(b, 31) + c.codePointAt(0) | 0; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
 
-/** Lista final para o ecrã: um elemento por cliente. */
-export function pendentes(mensagens, hoje) {
+/** Lista final para o ecrã: um elemento por cliente. daConfiguracao: endereços da equipa escritos no monfalim.ini. */
+export function pendentes(mensagens, hoje, daConfiguracao) {
   const r = [];
+  reconhecerEquipa(mensagens, daConfiguracao);
   for (const msgs of agrupar(mensagens)) {
     if (msgs.every((m) => m.arquivo)) continue;
     const externas = msgs.filter((m) => !daQuinta(m.de.email));
     const cliente = eCliente(msgs), d = decidir(msgs, hoje);
-    if (!cliente) {
-      if (!externas.length) continue;
-      r.push({ id: marca(externas[0].chave), ultima: +externas.at(-1).quando, cliente: false, nome: externas.at(-1).de.nome || externas.at(-1).de.email, assunto: externas.at(-1).assunto, etapa: null, motivo: "Não parece pedido de cliente", desde: externas.at(-1).quando, link: externas.at(-1).link, mensagem: { id: externas.at(-1).id }, texto: "", datas: { dias: [], meses: [] } });
+    // Quem escreveu, sem o endereço à vista: serve para lembrar quem não é cliente.
+    const remetentes = [...new Set(externas.filter((m) => !m.portal && !ePortal(m.de.email)).map((m) => marca(m.de.email)))];
+    if (!cliente || !externas.length && !d.etapa && d.motivo === "Conversa interna") {
+      // Os emails da equipa escritos de um endereço de fora ficam à vista nesta lista, para o caso de haver engano no nome.
+      const u = externas.at(-1) || msgs.filter((m) => equipa.has(m.de.email)).at(-1);
+      if (!u) continue;
+      r.push({ id: marca(u.chave), ultima: +u.quando, cliente: false, nome: u.de.nome || u.de.email, assunto: u.assunto, etapa: null, motivo: "Não parece pedido de cliente", desde: u.quando, link: u.link, mensagem: { id: u.id }, remetentes, ...paraBotao(u), texto: "", datas: { dias: [], meses: [] } });
       continue;
     }
     const portais = externas.filter((m) => m.portal), diretas = externas.filter((m) => !m.portal), ficha = Object.assign({}, ...portais.map((m) => Object.fromEntries(Object.entries(m.portal).filter(([, v]) => v))));
@@ -327,7 +360,7 @@ export function pendentes(mensagens, hoje) {
     }
     r.push({ id: marca((externas[0] || msgs[0]).chave), ultima: +ult.quando, cliente: true, nome: ficha.nome || (diretas[0] && (diretas[0].de.nome || diretas[0].de.email)) || (dest && (dest.nome || dest.email)) || "Sem nome",
       assunto: ult.portal ? ["Casamentos.pt", ficha.data, ficha.convidados && ficha.convidados + " convidados"].filter(Boolean).join(", ") : ult.assunto, texto, ...paraBotao(ult), link: ult.link, lixo: externas.some((m) => m.lixo), lembrete: portais.some((m) => m.portal.lembrete),
-      email: ficha.email || "", telefone: ficha.telefone || "", convidados: ficha.convidados || "", mensagem: deles || nosso, nossa: nosso || deles, datas, ...d });
+      email: ficha.email || "", telefone: ficha.telefone || "", convidados: ficha.convidados || "", mensagem: deles || nosso, nossa: nosso || deles, remetentes, datas, ...d });
   }
   return r;
 }

@@ -101,8 +101,8 @@ input[type=search]{flex:0 1 290px;height:46px;border:1px solid #b9c0b2;border-ra
 .factos .alerta{color:var(--aviso);font-weight:700}
 .cit{white-space:pre-line;border-left:3px solid #c5dfae;padding-left:14px;margin:12px 0;color:var(--soft);font-size:15px;overflow-wrap:anywhere}
 .sub{font-weight:700;margin-top:14px}
-.rasc{white-space:pre-line;background:#fff;border:1px solid var(--linha);border-radius:12px;padding:16px 18px;margin:8px 0 14px;max-width:66ch}
-.rasc{max-height:380px;overflow:auto}.rasc p{margin:0}.sugestao{margin-bottom:14px}.sugestao .factos{color:var(--soft)}
+.rasc{background:#fff;border:1px solid var(--linha);border-radius:12px;padding:16px 18px;margin:8px 0 14px;max-width:66ch}
+.rasc{max-height:380px;overflow:auto}.rasc:focus{outline:2px solid var(--musgo,#525b4d);outline-offset:1px}.dica{color:var(--soft);font-size:15px;margin:-6px 0 14px}.rasc p{margin:0}.sugestao{margin-bottom:14px}.sugestao .factos{color:var(--soft)}
 .acoes{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 a.bt{text-decoration:none;display:inline-flex;align-items:center}
 .acoes label{color:var(--soft);font-size:15px}

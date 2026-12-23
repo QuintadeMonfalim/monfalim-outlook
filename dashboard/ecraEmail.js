@@ -5,6 +5,7 @@ import { chave, data, diasNoMes, MESES, capitalizar, diaDaSemana } from "../js/t
 import { estadoDoDia } from "./dados.js";
 import { entre, PRAZO, DIAS_CONTAS, PRAZO_CONTAS } from "./correio.js";
 import { sugerir, comLetra } from "./sugestao.js";
+import { paraEditar, paraEmail, soTexto } from "./editor.js";
 
 const $ = (i) => document.getElementById(i);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
@@ -35,6 +36,8 @@ const TEXTO = {
 };
 
 let lista = null, cal = null, hoje = null, etapa = "responder", aberto = null, busca = "", falha = "", modelos = null, falhaModelos = "", sessao = null, relogio;
+const editados = new Map();  // respostas alteradas à mão, enquanto a página estiver aberta: cliente -> html para o ecrã
+const sugestoes = new Map(); // o que a sugestão tem agora: cliente -> { html (com a letra dos modelos), anexo, avisos }
 const criados = new Set();   // clientes para quem já se criou um rascunho desde que a página abriu
 
 // ------------------------------------------------------------------ correções à mão
@@ -50,11 +53,16 @@ function corrigir(x, para) {
   try { localStorage.setItem(guarda(), JSON.stringify(c)); } catch { /* sem armazenamento: só vale enquanto a página estiver aberta */ }
   return antes;
 }
+// Quem não é cliente (equipa, fornecedores). Guarda-se só uma marca do endereço, e vale para todos os emails dessa pessoa.
+const naoClientes = () => { try { return new Set(JSON.parse(localStorage.getItem(guarda() + ".fora")) || []); } catch { return new Set(); } };
+const guardarFora = (s) => { try { localStorage.setItem(guarda() + ".fora", JSON.stringify([...s])); } catch { /* como acima */ } };
+
 /** A lista com as correções aplicadas. Uma correção deixa de valer quando chega mensagem nova do cliente. */
 function atuais() {
-  const c = correcoes();
+  const c = correcoes(), fora = naoClientes();
   return lista.map((x) => {
     const k = c[x.id];
+    if (x.cliente && x.remetentes?.length && x.remetentes.every((r) => fora.has(r))) return { ...x, cliente: false, etapa: null, motivo: "Marcado como não sendo cliente" };
     if (!k || k.ultima !== x.ultima) return x;
     const [a, m, d] = k.dia.split("-").map(Number);
     return { ...x, cliente: true, etapa: k.etapa, motivo: k.etapa ? "" : "Marcado como tratado", desde: k.etapa && k.etapa !== x.etapa ? data(a, m, d) : x.desde };
@@ -84,25 +92,58 @@ function disponibilidade(x) {
 }
 // ------------------------------------------------------------------ sugestão de resposta
 
-const semEstilo = (h) => h.replace(/ style="[^"]*"|\r?\n/g, "");
+/** Muda quando chega outro email ou o cliente muda de lista: aí a resposta escrita à mão deixa de servir. */
+const edicao = (x) => [x.id, x.etapa, x.ultima].join("|");
+/** Põe a caixa de texto no ecrã. Escreve-se diretamente nela, e é esse o texto que vai no rascunho. */
+function caixa(z, x) {
+  const s = sugestoes.get(x.id), k = edicao(x), r = document.createElement("div"), nota = document.createElement("p"), repor = document.createElement("button");
+  r.className = "rasc"; r.contentEditable = "true"; r.spellcheck = true; r.lang = "pt-PT";
+  r.setAttribute("role", "textbox"); r.setAttribute("aria-multiline", "true"); r.setAttribute("aria-label", "Resposta para " + x.nome);
+  nota.className = "dica"; repor.className = "lig"; repor.textContent = "Repor a sugestão";
+  const mostrar = () => { r.innerHTML = editados.get(k) || paraEditar(s.html); avisar(); };
+  const avisar = () => { nota.textContent = editados.has(k) ? "Texto alterado por si. É este que vai no rascunho. " : "Pode escrever diretamente no texto. É este que vai no rascunho."; if (editados.has(k)) nota.append(repor); };
+  r.addEventListener("input", () => {
+    editados.set(k, paraEditar(paraEmail(r, s.html))); avisar();
+    // O mesmo cliente pode estar em dois sítios (computador e telemóvel): ficam iguais.
+    for (const o of document.querySelectorAll(".rasc")) if (o !== r) { o.innerHTML = editados.get(k); }
+  });
+  r.addEventListener("paste", (e) => { e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); });
+  r.addEventListener("drop", (e) => e.preventDefault());
+  repor.onclick = () => { editados.delete(k); desenhar(); };
+  mostrar(); z.append(r, nota);
+}
+/** O texto como vai para o Outlook: o que foi escrito à mão ou a sugestão. */
+function textoFinal(x) {
+  const s = sugestoes.get(x.id), k = edicao(x);
+  if (!s || !s.html) return null;
+  if (!editados.has(k)) return { ...s, mudado: false };
+  const d = new DOMParser().parseFromString(editados.get(k), "text/html").body;
+  return { ...s, html: paraEmail(d, s.html), mudado: true };
+}
 /** Prepara a sugestão com o código e os modelos do botão, e mostra-a se o cliente ainda estiver aberto. */
 async function porSugestao(x) {
   const zonas = () => $("detalhe").dataset.id === x.id ? document.querySelectorAll(".sugestao") : [];
-  const mostra = (corpo, notas, titulo) => { for (const z of zonas()) z.innerHTML = `<p class="sub">${titulo || "Sugestão de resposta"}</p>${notas.length ? `<ul class="factos">${notas.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}${corpo ? `<div class="rasc">${corpo}</div>` : ""}`; };
+  const mostra = (html, notas, titulo, resto = {}) => {
+    if (html) sugestoes.set(x.id, { html, anexo: null, avisos: [], ...resto }); else sugestoes.delete(x.id);
+    for (const z of zonas()) {
+      z.innerHTML = `<p class="sub">${titulo || "Sugestão de resposta"}</p>${notas.length ? `<ul class="factos">${notas.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}`;
+      if (html) caixa(z, x);
+    }
+  };
   const copiar = (sim) => { for (const z of zonas()) { const b = z.parentElement.querySelector('[data-a="copiar"]'); if (b) b.hidden = !sim; } };
   if (x.etapa === "contas") {
     copiar(false);
     return mostra("", [x.ficha === false ? "Falta a ficha preenchida na pasta do evento." : x.ficha ? "A ficha está na pasta do evento." : "Não encontrei a pasta do evento.",
       x.casamento ? "O dashboard lê a ficha em Word, da pasta do evento ou do email dos noivos, faz as contas como o botão e mostra as dúvidas antes de criar o rascunho." : "O botão só faz contas de casamentos. Estas têm de ser feitas à mão."], "O que fazer");
   }
-  if (TEXTO[x.etapa]) { copiar(true); return mostra(semEstilo(comLetra(TEXTO[x.etapa](x))), ["Texto simples, sem modelo da Quinta. Reveja antes de enviar.", ...(x.etapa === "recibo" ? ["O recibo tem de ser junto à mão."] : [])]); }
+  if (TEXTO[x.etapa]) { copiar(true); return mostra(comLetra(TEXTO[x.etapa](x)), ["Texto simples, sem modelo da Quinta. Reveja antes de enviar.", ...(x.etapa === "recibo" ? ["O recibo tem de ser junto à mão."] : [])]); }
   copiar(false);
   if (!modelos) return mostra("", [falhaModelos ? "Não consegui ler os modelos da Quinta: " + falhaModelos : "A ler os modelos da Quinta…"]);
   try {
     const s = await sugerir(x, modelos, x.etapa === "pedir" ? "reserva" : null);
-    // Os estilos do modelo só vão na cópia para o Outlook.
-    mostra(s.html && semEstilo(s.html), [...(s.anexo && s.html ? ["Vai com o anexo: " + s.anexo] : []), ...s.avisos]);
-    if (s.html) { for (const z of zonas()) z.html = s.html; copiar(true); }
+    // Se entretanto alguém começou a escrever, não se mexe no texto.
+    mostra(s.html, [...(s.anexo && s.html ? ["Vai com o anexo: " + s.anexo.nome] : []), ...s.avisos], "", { anexo: s.anexo, avisos: s.avisos });
+    if (s.html) copiar(true);
   } catch (e) { mostra("", ["Não consegui preparar a sugestão: " + e.message]); }
 }
 
@@ -115,7 +156,7 @@ export function mostrarEmail(novo) {
   if ("modelos" in novo) { modelos = novo.modelos; falhaModelos = novo.falhaModelos || ""; }
   falha = novo.falha || ""; hoje = novo.hoje || hoje;
   // Não mexe no ecrã enquanto alguém está a escolher noutra lista.
-  if (document.activeElement && document.activeElement.tagName === "SELECT") return;
+  if (document.activeElement && (document.activeElement.tagName === "SELECT" || document.activeElement.isContentEditable)) return;
   desenhar();
 }
 const serve = (x) => !busca || `${x.nome} ${x.assunto} ${x.email || ""}`.toLowerCase().includes(busca);
@@ -137,7 +178,7 @@ function detalhe(x) {
     (x.etapa !== "contas" ? `<button class="bt p" data-a="rascunho">Gerar rascunho no Outlook</button><button class="bt" data-a="rever">Mudar a resposta</button>` : x.casamento ? `<button class="bt p" data-a="rascunho">Fazer as contas</button>` : "") +
     // No Casamentos.pt também se pode responder dentro do site: aí faz falta copiar o texto.
     (x.mensagem && x.mensagem.portal ? `<button class="bt" data-a="copiar" hidden>Copiar resposta</button>` : "") +
-    `<a class="bt" href="${esc(seguro(x.link))}" target="_blank" rel="noopener noreferrer">${x.link ? "Ver o email" : "Abrir o Outlook"}</a><button class="bt" data-a="tratado">Já está tratado</button>` +
+    `<a class="bt" href="${esc(seguro(x.link))}" target="_blank" rel="noopener noreferrer">${x.link ? "Ver o email" : "Abrir o Outlook na web"}</a><button class="bt" data-a="tratado">Já está tratado</button>${x.remetentes?.length ? '<button class="bt" data-a="fora">Não é cliente</button>' : ""}` +
     (x.etapa === "contas" ? "</div>" : `<label>Passar para <select>${opcoes(x)}</select></label></div>`);
 }
 
@@ -190,12 +231,15 @@ function mudar(x, para, texto) {
 }
 /** O painel do botão, ao lado da lista. É ele que cria o rascunho (resposta.js). */
 function abrirPainel(x, modo) {
+  const t = modo === "rever" || modo === "contas" ? null : textoFinal(x);
+  // Um texto escrito à mão vai tal como está, com o anexo da sugestão.
+  if (t && t.mudado) modo = "texto";
   const d = $("painel"), f = document.createElement("iframe");
   f.title = "Preparar resposta"; f.src = "resposta.html";
   $("p-titulo").textContent = x.nome;
   d.querySelector("iframe")?.remove(); d.append(f);
-  f.onload = () => f.contentWindow.abrirResposta({ x, modo, html: modo === "texto" ? comLetra(TEXTO[x.etapa](x)) : null, resposta: x.etapa === "pedir" ? "reserva" : null, ...sessao,
-    abrirRascunho: (link) => { criados.add(x.id); const w = window.open(link, "_blank"); if (w) w.opener = null; return !!w; }, fechar: () => d.close() });
+  f.onload = () => f.contentWindow.abrirResposta({ x, modo, html: modo === "texto" ? (t ? t.html : comLetra(TEXTO[x.etapa](x))) : null, anexos: modo === "texto" && t && t.anexo ? [t.anexo] : [], avisos: modo === "texto" && t ? t.avisos : [], resposta: x.etapa === "pedir" ? "reserva" : null, ...sessao,
+    criado: () => criados.add(x.id), abrirRascunho: (link) => { const w = window.open(link, "_blank"); if (w) w.opener = null; return !!w; }, fechar: () => d.close() });
   d.showModal();
 }
 $("p-fechar").onclick = () => $("painel").close();
@@ -209,16 +253,22 @@ $("v-email").addEventListener("click", async (e) => {
   const x = cliente(e), a = b.dataset.a;
   if (!x || !a) return;
   if (a === "abrir") { aberto = aberto === x.id ? "" : x.id; desenhar(); [...document.querySelectorAll("#lista .item")].find((i) => i.dataset.id === x.id)?.querySelector("button").focus(); }
-  if (a === "copiar") { try { const z = b.closest("[data-id]").querySelector(".sugestao"), texto = z.querySelector(".rasc").innerText.replace(/\n[\s\u00a0]*\n\s*/g, "\n\n").trim();
-    if (z.html) await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([z.html], { type: "text/html" }), "text/plain": new Blob([texto], { type: "text/plain" }) })]);
-    else await navigator.clipboard.writeText(texto); avisa("Resposta copiada. Cole-a no Outlook e reveja antes de enviar."); } catch { avisa("Não consegui copiar. Selecione o texto e copie à mão."); } }
+  if (a === "copiar") { try { const { html } = textoFinal(x);
+    await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([soTexto(html)], { type: "text/plain" }) })]); avisa("Resposta copiada. Cole-a no Outlook e reveja antes de enviar."); } catch { avisa("Não consegui copiar. Selecione o texto e copie à mão."); } }
   if (a === "rascunho" || a === "rever") abrirPainel(x, a === "rever" ? "rever" : x.etapa === "contas" ? "contas" : TEXTO[x.etapa] ? "texto" : "auto");
+  if (a === "fora") {
+    const s = naoClientes(); for (const r of x.remetentes) s.add(r);
+    guardarFora(s); aberto = null; desenhar();
+    avisa(`${x.nome}: não volta a aparecer como cliente.`, () => { const s2 = naoClientes(); for (const r of x.remetentes) s2.delete(r); guardarFora(s2); desenhar(); });
+  }
   if (a === "tratado") mudar(x, null, x.nome + ": tratado.");
 });
 $("v-email").addEventListener("change", (e) => {
   if (e.target.tagName !== "SELECT" || !e.target.value) return;
   const x = cliente(e), o = ETAPAS.find((y) => y.id === e.target.value);
   e.target.blur();
+  // Se estava marcado como não sendo cliente, volta a ser.
+  if (x && x.remetentes) { const s = naoClientes(); if (x.remetentes.some((r) => s.delete(r))) guardarFora(s); }
   if (x && o) mudar(x, o.id, `${x.nome} passou para "${o.n}".`);
 });
 $("procura").oninput = (e) => {

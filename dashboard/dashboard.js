@@ -6,6 +6,7 @@ import { lerCalendario, lerPastas, diferencas, feriados, estadoDoDia, contar, pa
 import { lerCorreio, pendentes, confirmarComPastas, contasPorEnviar } from "./correio.js";
 import { mostrarEmail } from "./ecraEmail.js";
 import { lerModelos } from "./sugestao.js";
+import { lerConfiguracao } from "../js/configuracao.js";
 import * as sessao from "./sessao.js";
 
 const DE_5_EM_5_MINUTOS = 5 * 60 * 1000;
@@ -73,8 +74,10 @@ async function atualizarEmail() {
   aLerEmail = true; botaoAtualizar();
   try {
     if (!CAIXAS.includes(conta())) throw new Error(`Entrou com ${conta()}. Carregue em Sair e entre com a conta geral@ ou filipa@ para ver os pedidos.`);
-    correio = await lerCorreio(teste ? async () => "teste" : sessao.obterToken, new Date());
-    emails = pendentes(correio, new Date());
+    // Sem a configuração, a equipa reconhece-se só pelos nomes.
+    const [novo, cfg] = await Promise.all([lerCorreio(teste ? async () => "teste" : sessao.obterToken, new Date()), lerConfiguracao(cal.topo).catch(() => ({ equipaCC: [] }))]);
+    correio = novo;
+    emails = pendentes(correio, new Date(), cfg.equipaCC);
     erroEmail = "";
   } catch (e) {
     if (e.precisaEntrar) { cal = null; pedirEntrada(); return; }
