@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<!-- Só fala com a Microsoft (início de sessão, Graph e SharePoint) e com as letras da Google. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://quintademonfalim.sharepoint.com; frame-src 'self' https://login.microsoftonline.com; base-uri 'none'; form-action 'none'">
+<title>Dashboard operacional</title>
+<link rel="icon" href="../icones/icone-32.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Damion&family=Quicksand:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="dashboard.css">
+<script src="../lib/msal-browser.min.js" defer></script>
+<script type="module" src="dashboard.js"></script>
+</head>
+<body>
+<header class="in topo"><img src="logo.webp" alt="Quinta de Monfalim">
+<div><h1>Dashboard operacional</h1><p id="hoje"></p></div><img class="vinha" src="vinha.webp" alt="">
+<nav class="abas" id="abas" aria-label="Áreas" hidden><a href="#email">Email</a><a href="#calendario">Calendário</a></nav></header>
+<main>
+<div id="v-mensagem"><div class="faixa"></div><div class="msg"><h2 id="m-titulo">A abrir…</h2><p id="m-texto"></p><button class="bt p" id="m-botao" hidden></button></div></div>
+<div id="v-email" hidden>
+<div class="faixa"><div class="in etapas" id="etapas" role="group" aria-label="O que está pendente"></div></div>
+<div class="in linha"><span class="quando" role="status"></span><button class="lig atualizar">Atualizar</button><button class="lig sair">Sair</button></div>
+<div class="in">
+<div class="cab topo2"><div><h2 id="e-titulo"></h2><p id="e-regra"></p></div><input id="procura" type="search" placeholder="Procurar cliente" aria-label="Procurar cliente"></div>
+<div class="par"><div id="lista"></div><div id="detalhe"></div></div>
+<details class="resto"><summary id="r-clientes"></summary><ul id="l-clientes"></ul></details>
+<details class="resto"><summary id="r-outros"></summary><ul id="l-outros"></ul></details>
+</div></div>
+<div id="v-calendario" hidden>
+<div class="faixa"><div class="in nums" id="nums"></div></div>
+<div class="in linha"><span class="quando" role="status"></span><button class="lig atualizar">Atualizar</button><button class="lig sair">Sair</button></div>
+<div class="in dois"><section><h2>Próximos casamentos</h2><ul class="prox" id="prox"></ul></section>
+<section><h2>Próximas datas livres</h2><dl id="livres"></dl></section></div>
+<section class="in conf" id="conf" hidden><h2>A confirmar</h2><ul id="conf-lista"></ul></section>
+<section class="cal"><div class="in">
+<div class="cab"><div><h2>Datas e disponibilidade</h2><p id="resumo"></p></div>
+<div class="segs"><div class="seg" id="anos" role="group" aria-label="Ano"></div><div class="seg" id="dias" role="group" aria-label="Dias"></div></div></div>
+<div class="leg"><span><i class="livre"></i>Livre</span><span><i class="marcado"></i>Casamento marcado</span><span><i class="pre"></i>Pré-reserva</span><span><i class="fecho"></i>Fechado (férias, provas)</span></div>
+<div class="meses" id="meses"></div>
+</div></section>
+</div>
+</main>
+<div class="aviso" id="aviso" role="status" hidden><span></span><button>Anular</button></div>
+<dialog id="painel" aria-label="Preparar resposta"><header><strong id="p-titulo"></strong><button class="lig" id="p-fechar">Fechar</button></header></dialog>
+<div class="pop" id="pop" role="tooltip" hidden></div>
+</body>
+</html>

@@ -1,0 +1,8 @@
+/* Só o que o painel do botão não tem: a confirmação de que o rascunho foi criado. */
+#feito { position: sticky; top: 0; z-index: 2; background: var(--musgo); color: #fff; padding: 16px 18px; }
+#feito[hidden] { display: none; }
+#feito strong { display: block; font-size: 15px; }
+#feito p { margin: 6px 0 0; }
+#feito .alerta { background: var(--ambar-claro); color: var(--carvao); border-radius: 8px; padding: 8px 10px; }
+#feito button { margin-top: 12px; font: 700 14px/1.3 var(--letra); min-height: 44px; padding: 8px 16px; border: 0; border-radius: 8px; background: #fff; color: var(--musgo); cursor: pointer; }
+.mensagem button { margin-top: 12px; }

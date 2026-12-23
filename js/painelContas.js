@@ -282,6 +282,7 @@ export class PainelContas {
     const z = el("div", "notas-depois");
     const a = this.arr;
     if (this.resultadoPasta) z.append(nota("Pasta do evento", this.resultadoPasta.join("\n"), "neutra"));
+    else if (a && a.nada) z.append(nota("Pasta do evento", a.problema, "neutra"));
     else if (a && a.problema) z.append(nota("Pasta do evento", "Não vou guardar a ficha na pasta do evento: " + a.problema + "\nGuarde os documentos à mão.", "ambar"));
     else if (a) z.append(this.cartaoPasta());
     this.zonaPasta.replaceWith(z);

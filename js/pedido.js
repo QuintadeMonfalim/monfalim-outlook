@@ -67,7 +67,7 @@ export function interpretar(assunto, corpo, hoje, remetente) {
 
   // 4) Intervalo de meses: "entre maio e outubro", "de junho a setembro de 2027"
   for (const m of todas(new RegExp("\\b(?:entre|de|desde|do mes de)\\s+" + MES_COMPLETO + "\\s+(?:e|a|ate|ao)\\s+(?:o\\s+)?(?:mes\\s+de\\s+)?" + MES_COMPLETO +
-                                   "(?:\\s+(?:de|do)\\s+(20\\d\\d))?\\b", "g"), n)) {
+                                   "(?:\\s+(?:(?:de|do)\\s+)?(20\\d\\d))?\\b", "g"), n)) {
     if (sobrepoe(m.index, m[0].length)) continue;
     const m1 = indiceMes(m[1]), m2 = indiceMes(m[2]);
     const duracao = (m2 - m1 + 12) % 12;
@@ -85,23 +85,27 @@ export function interpretar(assunto, corpo, hoje, remetente) {
     usados.push([m.index, m.index + m[0].length]);
   }
 
-  // 5) Só o mês: "março de 2027", "em setembro", "para maio do próximo ano"
-  for (const m of todas(new RegExp("\\b(?:(em|para|no mes de|durante|inicio de|fim de|final de|meados de)\\s+)?" + MES_COMPLETO +
-                                   "(?:\\s+(?:de|do)\\s+(20\\d\\d|proximo ano|ano que vem))?\\b", "g"), n)) {
-    if (sobrepoe(m.index, m[0].length)) continue;
-    const comAno = m[3] != null;
+  // 5) Só o mês, ou uma lista de meses: "março de 2027", "julho 2027", "em setembro", "junho ou julho de 2027", "para maio do próximo ano"
+  for (const m of todas(new RegExp("\\b(?:(em|para|no mes de|durante|inicio de|fim de|final de|meados de)\\s+)?(" + MES_COMPLETO + "\\b(?:(?:\\s*[,/]\\s*|\\s+)(?:(?:e|ou)\\s+)?(?:(?:de|em|para)\\s+)?" + MES_COMPLETO + "\\b)*)" +
+                                   "(?:\\s+(?:(?:de|do)\\s+)?(20\\d\\d|proximo ano|ano que vem))?\\b", "g"), n)) {
+    const comAno = m[5] != null;
     if (!m[1] && !comAno) continue;   // "maio" solto não chega
-    const mes = indiceMes(m[2]);
-    const mp = { mes, original: O(m), anoDeduzido: false, ano: 0 };
-    if (comAno && /^\d/.test(m[3])) mp.ano = +m[3];
-    else if (comAno) { mp.ano = hoje.getFullYear() + 1; mp.anoDeduzido = true; }
-    else if (anoUnico != null) mp.ano = anoUnico;
-    else {
-      mp.ano = mes >= hoje.getMonth() + 1 ? hoje.getFullYear() : hoje.getFullYear() + 1;
-      if (mes === hoje.getMonth() + 1) mp.ano = hoje.getFullYear() + 1;   // o mês corrente já está praticamente fechado
-      mp.anoDeduzido = true;
+    const lista = todas(new RegExp("\\b" + MES_COMPLETO + "\\b", "g"), m[2]), inicio = m.index + m[0].indexOf(m[2]);
+    const ultimo = indiceMes(lista[lista.length - 1][1]);
+    for (const x of lista) {
+      if (sobrepoe(inicio + x.index, x[0].length)) continue;
+      const mes = indiceMes(x[1]);
+      const mp = { mes, original: O(m), anoDeduzido: false, ano: 0 };
+      if (comAno && /^\d/.test(m[5])) { mp.ano = +m[5]; mp.anoDeduzido = mes > ultimo; }   // "dezembro ou janeiro de 2028": confirmar o ano
+      else if (comAno) { mp.ano = hoje.getFullYear() + 1; mp.anoDeduzido = true; }
+      else if (anoUnico != null) mp.ano = anoUnico;
+      else {
+        mp.ano = mes >= hoje.getMonth() + 1 ? hoje.getFullYear() : hoje.getFullYear() + 1;
+        if (mes === hoje.getMonth() + 1) mp.ano = hoje.getFullYear() + 1;   // o mês corrente já está praticamente fechado
+        mp.anoDeduzido = true;
+      }
+      juntarMes(p, mp);
     }
-    juntarMes(p, mp);
   }
   p.meses.sort((a, b) => (a.ano * 12 + a.mes) - (b.ano * 12 + b.mes));
 
@@ -113,7 +117,7 @@ export function interpretar(assunto, corpo, hoje, remetente) {
 
   // Tipo de evento
   const casamento = /\b(casamento|casamentos|casar|casarmos|casamo|noivos?|noiva|boda|matrimonio)\b/.test(n);
-  const outro = /\b(batizado|baptizado|batismo|baptismo|comunhao|aniversario|jantar de empresa|evento de empresa|evento corporativo|corporativo|team building)\b/.exec(n);
+  const outro = /\b(batizados?|baptizados?|batismos?|baptismos?|comunhao|comunhoes|aniversarios?|jantar(?:es)? de empresas?|eventos? de empresas?|eventos? corporativos?|corporativos?|team building)\b/.exec(n);
   if (casamento && !outro) { p.tipo = Tipo.Casamento; p.porqueTipo = "o email fala em casamento"; }
   else if (outro && !casamento) { p.tipo = Tipo.Outro; p.porqueTipo = "o email fala em \"" + outro[0] + "\""; }
 
@@ -174,7 +178,7 @@ function juntarMes(p, mp) {
 // ------------------------------------------------------------------ nome
 
 const NOME = "(\\p{Lu}[\\p{Ll}'-]+)";
-const GENERICO = /^(casamento|casamentos|wedding|noivos|noiva|noivo|familia|família|family|the|batizado|baptizado|info|geral|contacto|eventos?)$/i;
+const GENERICO = /^(casamento|casamentos|wedding|noivos|noiva|noivo|familia|família|family|the|batizados?|baptizados?|info|geral|contacto|eventos?)$/i;
 
 function nomeParaSaudacao(p, remetente) {
   const msg = p.mensagem;
