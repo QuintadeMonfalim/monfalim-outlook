@@ -16,6 +16,9 @@ const curta = (d) => `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}`;
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 const teste = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("local");
+// Caixas que o dashboard trata. Cada pessoa entra com a sua conta e só se lê a caixa dessa conta.
+const CAIXAS = ["geral@quintademonfalim.com", "filipa@quintademonfalim.com"];
+const conta = () => (teste ? new URLSearchParams(location.search).get("conta") || CAIXAS[0] : sessao.conta()).toLowerCase();
 let fonte, cal = null, pastas = null, ano = null, filtro = "todos", lidoEm = null, aLer = false, erro = "";
 let modelos = null, erroModelos = "", correio = null;
 let emails = null, erroEmail = "", aLerEmail = false;   // o Email e o Calendário leem-se em separado: se um falhar, o outro continua
@@ -37,7 +40,7 @@ function vista() {
   for (const a of document.querySelectorAll(".abas a"))
     if (a.hash === (email ? "#email" : "#calendario")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
 }
-const pedirEntrada = () => mensagem("Bem-vindo", "Entre com a conta Microsoft da Quinta (geral@) para ver os emails pendentes e o calendário.", "Entrar com a conta da Quinta",
+const pedirEntrada = () => mensagem("Bem-vindo", "Entre com a sua conta Microsoft da Quinta (geral@ ou filipa@) para ver os seus emails pendentes e o calendário.", "Entrar com a conta da Quinta",
   () => sessao.entrar().catch((e) => mensagem("Não consegui iniciar a sessão", e.message, "Tentar outra vez", pedirEntrada)));
 
 // ------------------------------------------------------------------ ler
@@ -69,7 +72,7 @@ async function atualizarEmail() {
   if (aLerEmail) return;
   aLerEmail = true; botaoAtualizar();
   try {
-    if (!teste && !/^geral@/i.test(sessao.conta())) throw new Error(`Entrou com ${sessao.conta()}. Carregue em Sair e entre com a conta geral@ para ver os pedidos.`);
+    if (!CAIXAS.includes(conta())) throw new Error(`Entrou com ${conta()}. Carregue em Sair e entre com a conta geral@ ou filipa@ para ver os pedidos.`);
     correio = await lerCorreio(teste ? async () => "teste" : sessao.obterToken, new Date());
     emails = pendentes(correio, new Date());
     erroEmail = "";
@@ -80,7 +83,7 @@ async function atualizarEmail() {
   if (cal) desenhar();
 }
 const desenharEmail = () => mostrarEmail({ lista: emails && [...confirmarComPastas(emails, pastas), ...(cal ? contasPorEnviar(cal.eventos, correio, pastas, hoje()) : [])],
-  cal, modelos, falhaModelos: erroModelos, sessao: { obterToken: teste ? async () => "teste" : sessao.obterTokenRascunho, conta: teste ? "geral@quintademonfalim.com" : sessao.conta(), teste }, hoje: hoje(), falha: erroEmail });
+  cal, modelos, falhaModelos: erroModelos, sessao: { obterToken: teste ? async () => "teste" : sessao.obterTokenRascunho, conta: conta(), teste }, hoje: hoje(), falha: erroEmail });
 async function atualizarModelos() {
   try { modelos = await lerModelos(cal.topo, cal.marcacoes); erroModelos = ""; }
   catch (e) { erroModelos = e.message; }
@@ -101,6 +104,7 @@ function desenhar() {
   if (emails && erroEmail) document.querySelector("#v-email .quando").textContent = `Não consegui atualizar o correio. Está a ver a lista anterior. (${erroEmail})`;
   document.querySelector("#v-calendario .quando").classList.toggle("mal", !!erro);
   document.querySelector("#v-email .quando").classList.toggle("mal", !!(erro || emails && erroEmail));
+  $("caixa").textContent = conta();
   desenharEmail();
 
   const a = h.getFullYear();

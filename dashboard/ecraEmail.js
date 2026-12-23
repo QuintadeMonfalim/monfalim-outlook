@@ -39,14 +39,15 @@ const criados = new Set();   // clientes para quem já se criou um rascunho desd
 
 // ------------------------------------------------------------------ correções à mão
 
-const GUARDA = "dashboard.email";
-const correcoes = () => { try { return JSON.parse(localStorage.getItem(GUARDA)) || {}; } catch { return {}; } };
+// Cada caixa tem as suas correções, mesmo que as duas contas usem o mesmo browser. A da geral@ mantém o nome antigo.
+const guarda = () => "dashboard.email" + (sessao && !/^geral@/.test(sessao.conta) ? "." + sessao.conta : "");
+const correcoes = () => { try { return JSON.parse(localStorage.getItem(guarda())) || {}; } catch { return {}; } };
 function corrigir(x, para) {
   const c = correcoes(), antes = c[x.id];
   if (para === undefined) delete c[x.id]; else c[x.id] = { ultima: x.ultima, etapa: para, dia: chave(hoje) };
   // Limpa o que já não está na caixa.
   for (const k of Object.keys(c)) if (!lista.some((y) => y.id === k)) delete c[k];
-  try { localStorage.setItem(GUARDA, JSON.stringify(c)); } catch { /* sem armazenamento: só vale enquanto a página estiver aberta */ }
+  try { localStorage.setItem(guarda(), JSON.stringify(c)); } catch { /* sem armazenamento: só vale enquanto a página estiver aberta */ }
   return antes;
 }
 /** A lista com as correções aplicadas. Uma correção deixa de valer quando chega mensagem nova do cliente. */
@@ -185,7 +186,7 @@ function avisa(texto, anular) {
 function mudar(x, para, texto) {
   const antes = corrigir(x, para);
   aberto = null; desenhar();
-  avisa(texto, () => { const c = correcoes(); if (antes) c[x.id] = antes; else delete c[x.id]; localStorage.setItem(GUARDA, JSON.stringify(c)); desenhar(); });
+  avisa(texto, () => { const c = correcoes(); if (antes) c[x.id] = antes; else delete c[x.id]; localStorage.setItem(guarda(), JSON.stringify(c)); desenhar(); });
 }
 /** O painel do botão, ao lado da lista. É ele que cria o rascunho (resposta.js). */
 function abrirPainel(x, modo) {
