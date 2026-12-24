@@ -124,4 +124,4 @@ select{height:44px;border:1px solid #b9c0b2;border-radius:10px;background:#fff;p
 
 /* Dentro do Outlook o espaço é estreito: cabeçalho pequeno e listas em duas colunas, para os clientes aparecerem logo. */
 .no-outlook .topo>img,.no-outlook #hoje{display:none}.no-outlook .topo{padding-block:12px}.no-outlook h1{font-size:28px}
-@media(max-width:900px){.no-outlook .etapas{grid-template-columns:repeat(2,minmax(0,1fr))}.no-outlook .etapas button{grid-template-columns:30px minmax(0,1fr);padding:8px 10px}.no-outlook .etapas b{font-size:24px;grid-row:auto}.no-outlook .etapas small{display:none}.no-outlook .etapas span{font-size:15px}}
+@media(max-width:900px){.no-outlook .etapas{grid-template-columns:repeat(2,minmax(0,1fr))}.no-outlook .etapas button{grid-template-columns:26px minmax(0,1fr);padding:8px 6px 8px 10px;column-gap:4px}.no-outlook .etapas b{font-size:24px;grid-row:auto}.no-outlook .etapas small{display:none}.no-outlook .etapas span{font-size:14px;overflow-wrap:anywhere}}

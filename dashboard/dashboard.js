@@ -75,9 +75,9 @@ async function atualizarEmail() {
   try {
     if (!CAIXAS.includes(conta())) throw new Error(`Entrou com ${conta()}. Carregue em Sair e entre com a conta geral@ ou filipa@ para ver os pedidos.`);
     // Sem a configuração, a equipa reconhece-se só pelos nomes.
-    const [novo, cfg] = await Promise.all([lerCorreio(teste ? async () => "teste" : sessao.obterToken, new Date()), lerConfiguracao(cal.topo).catch(() => ({ equipaCC: [] }))]);
+    const [novo, cfg] = await Promise.all([lerCorreio(teste ? async () => "teste" : sessao.obterToken, new Date()), lerConfiguracao(cal.topo).catch(() => ({}))]);
     correio = novo;
-    emails = pendentes(correio, new Date(), cfg.equipaCC);
+    emails = pendentes(correio, new Date(), cfg);
     erroEmail = "";
   } catch (e) {
     if (e.precisaEntrar) { cal = null; pedirEntrada(); return; }

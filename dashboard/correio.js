@@ -102,6 +102,7 @@ const EVENTO = /casament|casar\b|batizad|baptizad|matrimoni|noiv[oa]s?\b|wedding
 const PEDIDO = /disponib|orcament|cotac|informac|condicoes|precos?\b|valores|ementas?|visita|gostari?a|gostava|procura|interessad|realizam|enquiry|inquiry|quote|availab|looking for|reserva/;
 // No Lixo é mais provável ser publicidade: aí basta parecer um fornecedor.
 const FORNECEDOR = /\b(carros? (classicos?|antigos?|d[ae] noiva)|(os|as|aos|dos) (vossos|seus|vossas|suas) (clientes|noivos|noivas)|saiba mais|orcamento gratuito|a nossa frota|os nossos (autocarros|transfers|veiculos))\b/;
+const COMPRAS = /\b(encomendas?|faturas?|facturas?)\b/;
 const NAO_CLIENTE = /candidatura|curriculo|fatura|factura|extrato|encomenda|parceria|parceiro|newsletter|webinar|desconto|promoc|os meus servicos|nossos servicos|nossos produtos|apresentar(-vos|-lhe)?\b.{0,40}(empresa|projeto|servic|produt)|venho .{0,20}propor|proposta de (parceria|animac)|cancelar (a )?subscri|unsubscribe|ver online|no navegador|no browser|view (it )?online|premium|fotografo|videograf|dj\b/;
 const SEM_RESPOSTA = /no.?reply|nao.?responda|newsletter|mailer|notifica|marketing@/;
 
@@ -162,21 +163,24 @@ export function datasDoTexto(texto, quando) {
 
 /** Endereços da equipa fora do domínio da Quinta (pessoais ou de outras empresas). */
 let equipa = new Set();
+/** Fornecedores e outros que não são clientes (NaoClientes no monfalim.ini). */
+let naoClientes = new Set();
 // "/o=…" é como o Exchange escreve por vezes os endereços de dentro da organização.
 const daQuinta = (e) => e.endsWith(DOMINIO) || e.startsWith("/o=") || equipa.has(e);
 
 /**
- * Descobre a equipa: os endereços da configuração (EquipaCC) e quem tem o mesmo nome de uma conta da Quinta, mesmo escrevendo de outro endereço.
+ * Descobre a equipa: os endereços da configuração (Equipa e EquipaCC no monfalim.ini) e quem tem o mesmo nome de uma conta da Quinta, mesmo escrevendo de outro endereço.
  * Os nomes vêm dos próprios emails da Quinta, por isso não há aqui nomes de ninguém.
  */
-export function reconhecerEquipa(mensagens, daConfiguracao = []) {
+export function reconhecerEquipa(mensagens, cfg = {}) {
+  naoClientes = new Set(cfg.naoClientes || []);
   const nomes = new Set(), partes = (s) => normalizar(s).split(/[^a-z]+/).filter((x) => x.length > 2);
   for (const m of mensagens) if (m.de.email.endsWith(DOMINIO))
     for (const p of [m.de, ...m.para]) if (p.email.endsWith(DOMINIO)) { const n = partes(p.nome); if (n.length > 1 && !n.includes("quinta")) nomes.add(n.join(" ")); }
   const lista = [...nomes].map((n) => n.split(" "));
   // "Ana Costa" e "Ana Maria Costa" são a mesma pessoa: o primeiro nome igual e os do nome mais curto todos no outro.
   const igual = (a, b) => { const [c, l] = a.length < b.length ? [a, b] : [b, a]; return c.length > 1 && c[0] === l[0] && c.every((x) => l.includes(x)); };
-  equipa = new Set(daConfiguracao.map((e) => e.trim().toLowerCase()));
+  equipa = new Set([...(cfg.equipa || []), ...(cfg.equipaCC || [])].map((e) => e.toLowerCase()));
   for (const m of mensagens) for (const p of [m.de, ...m.para])
     if (p.email && !daQuinta(p.email) && !ePortal(p.email)) { const n = partes(p.nome); if (n.length > 1 && lista.some((x) => igual(x, n))) equipa.add(p.email); }
 }
@@ -193,7 +197,10 @@ export function agrupar(mensagens) {
   for (const m of mensagens) if (deFora(m.de.email)) junta(escreveu, m.conversa, m.de.email);
   for (const m of mensagens) if (daQuinta(m.de.email)) for (const p of m.para) if (deFora(p.email))
     for (const e of escreveu.get(m.conversa) || []) if (e !== p.email) junta(comQuem, p.email, e);
-  const deVarios = (e) => (comQuem.get(e)?.size || 0) >= 3;
+  // Encomendas e faturas tratam-se com fornecedores, muitas vezes vários no mesmo email: também não juntam conversas.
+  const deCompras = new Set();
+  for (const m of mensagens) if (COMPRAS.test(normalizar(m.assunto))) for (const p of [m.de, ...m.para]) if (deFora(p.email)) deCompras.add(p.email);
+  const deVarios = (e) => (comQuem.get(e)?.size || 0) >= 3 || deCompras.has(e) || naoClientes.has(e);
   for (const m of mensagens) {
     const c = "conversa:" + m.conversa;
     m.portal = ePortal(m.de.email) ? lerPortal(m) : null;
@@ -202,7 +209,7 @@ export function agrupar(mensagens) {
     if (m.portal) { m.chave = chaveNome(m.portal.nome); raiz(m.chave); if (m.portal.email) unir(m.chave, "email:" + m.portal.email); continue; }
     m.chave = c;
     for (const p of [m.de, ...(daQuinta(m.de.email) ? m.para : [])])
-      if (p.email && !daQuinta(p.email) && !ePortal(p.email) && !SEM_RESPOSTA.test(p.email) && !(p !== m.de && deVarios(p.email))) unir(c, "email:" + p.email);
+      if (p.email && !daQuinta(p.email) && !ePortal(p.email) && !SEM_RESPOSTA.test(p.email) && !(p === m.de ? naoClientes.has(p.email) : deVarios(p.email))) unir(c, "email:" + p.email);
   }
   // Resposta nossa a um aviso do Casamentos.pt, por email: junta ao casal que está nessa conversa, se for só um.
   const casais = new Map();
@@ -215,6 +222,8 @@ export function agrupar(mensagens) {
 
 /** Parece um pedido de cliente? (e não um fornecedor, uma fatura ou publicidade) */
 export function eCliente(msgs) {
+  const deles = msgs.filter((m) => !daQuinta(m.de.email));
+  if (deles.length && deles.every((m) => naoClientes.has(m.de.email))) return false;
   if (msgs.some((m) => m.portal || m.evento)) return true;
   if (msgs.some((m) => daQuinta(m.de.email) && !m.arquivo && (RESERVA.test(normalizar(m.texto)) || eContas(m) || /\brecibo\b.*\bsinal\b/.test(normalizar(m.assunto))))) return true;
   const p = msgs.find((m) => !daQuinta(m.de.email));
@@ -326,10 +335,10 @@ const palavras = (s) => normalizar(s).split(/[^a-z]+/).filter(Boolean);
 /** Identificador curto e sem nomes, para guardar as correções no browser. */
 function marca(s) { let a = 5381, b = 52711; for (const c of s) { a = Math.imul(a, 33) ^ c.codePointAt(0); b = Math.imul(b, 31) + c.codePointAt(0) | 0; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
 
-/** Lista final para o ecrã: um elemento por cliente. daConfiguracao: endereços da equipa escritos no monfalim.ini. */
-export function pendentes(mensagens, hoje, daConfiguracao) {
+/** Lista final para o ecrã: um elemento por cliente. cfg: o que o monfalim.ini diz da equipa e de quem não é cliente. */
+export function pendentes(mensagens, hoje, cfg) {
   const r = [];
-  reconhecerEquipa(mensagens, daConfiguracao);
+  reconhecerEquipa(mensagens, cfg);
   for (const msgs of agrupar(mensagens)) {
     if (msgs.every((m) => m.arquivo)) continue;
     const externas = msgs.filter((m) => !daQuinta(m.de.email));

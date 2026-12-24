@@ -8,7 +8,7 @@ import { lerData } from "./texto.js";
 
 /** topo = itens da raiz do SharePoint (Gestão - Documentos). Devolve a configuração (com problemas, se não a encontrar). */
 export async function lerConfiguracao(topo) {
-  const cfg = { iban: null, contactoExtras: null, equipaCC: [], precoPresunto: null, feriadosExtra: [], problemas: [] };
+  const cfg = { iban: null, contactoExtras: null, equipaCC: [], equipa: [], naoClientes: [], precoPresunto: null, feriadosExtra: [], problemas: [] };
   try {
     const p99 = numerada(topo, "99");
     const prog = p99 ? (await p99.filhos()).find((x) => x.pasta && x.nome.toLowerCase() === "programa") : null;
@@ -36,6 +36,10 @@ export function interpretarIni(texto, cfg) {
       if (d) cfg.precoPresunto = d; else cfg.problemas.push("PrecoPresunto inválido na configuração: \"" + v + "\".");
     } else if (k === "equipacc") {
       for (const m of v.split(/[;,]/)) if (m.trim()) cfg.equipaCC.push(m.trim());
+    } else if (k === "equipa" || k === "naoclientes") {
+      // Só para o dashboard: endereços da equipa fora do domínio da Quinta, e fornecedores que não são clientes.
+      const l = k === "equipa" ? cfg.equipa : cfg.naoClientes;
+      for (const m of v.split(/[;,]/)) if (m.trim()) l.push(m.trim().toLowerCase());
     } else if (k === "feriadosextra") {
       for (const d of v.split(/[;,]/)) {
         if (!d.trim()) continue;
