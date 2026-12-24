@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Botão "Dashboard" no Outlook. Separado do suplemento "Monfalim — Preparar resposta". -->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xsi:type="MailApp">
+  <Id>bf91b99a-b650-4b95-8331-246f909a8c2b</Id>
+  <Version>1.0.1.0</Version>
+  <ProviderName>Quinta de Monfalim</ProviderName>
+  <DefaultLocale>pt-PT</DefaultLocale>
+  <DisplayName DefaultValue="Monfalim — Dashboard"/>
+  <Description DefaultValue="Abre o dashboard operacional da Quinta dentro do Outlook. Nunca envia emails."/>
+  <IconUrl DefaultValue="https://quintademonfalim.github.io/monfalim-outlook/icones/icone-64.png"/>
+  <HighResolutionIconUrl DefaultValue="https://quintademonfalim.github.io/monfalim-outlook/icones/icone-128.png"/>
+  <SupportUrl DefaultValue="https://quintademonfalim.github.io/monfalim-outlook/dashboard/"/>
+  <AppDomains><AppDomain>https://quintademonfalim.github.io</AppDomain><AppDomain>https://login.microsoftonline.com</AppDomain></AppDomains>
+  <Hosts><Host Name="Mailbox"/></Hosts>
+  <Requirements><Sets><Set Name="Mailbox" MinVersion="1.3"/></Sets></Requirements>
+  <FormSettings><Form xsi:type="ItemRead"><DesktopSettings><SourceLocation DefaultValue="https://quintademonfalim.github.io/monfalim-outlook/dashboard/outlook.html"/><RequestedHeight>450</RequestedHeight></DesktopSettings></Form></FormSettings>
+  <Permissions>ReadItem</Permissions>
+  <Rule xsi:type="ItemIs" ItemType="Message" FormType="Read"/>
+  <DisableEntityHighlighting>true</DisableEntityHighlighting>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Requirements><bt:Sets DefaultMinVersion="1.3"><bt:Set Name="Mailbox"/></bt:Sets></Requirements>
+    <Hosts><Host xsi:type="MailHost"><DesktopFormFactor>
+      <ExtensionPoint xsi:type="MessageReadCommandSurface">
+        <OfficeTab id="TabDefault"><Group id="grupoDashboard"><Label resid="grupo"/>
+          <Control xsi:type="Button" id="botaoDashboard"><Label resid="botao"/>
+            <Supertip><Title resid="botao"/><Description resid="ajuda"/></Supertip>
+            <Icon><bt:Image size="16" resid="i16"/><bt:Image size="32" resid="i32"/><bt:Image size="80" resid="i80"/></Icon>
+            <Action xsi:type="ShowTaskpane"><SourceLocation resid="pagina"/></Action>
+          </Control></Group></OfficeTab>
+      </ExtensionPoint>
+    </DesktopFormFactor></Host></Hosts>
+    <Resources>
+      <bt:Images><bt:Image id="i16" DefaultValue="https://quintademonfalim.github.io/monfalim-outlook/icones/icone-16.png"/><bt:Image id="i32" DefaultValue="https://quintademonfalim.github.io/monfalim-outlook/icones/icone-32.png"/><bt:Image id="i80" DefaultValue="https://quintademonfalim.github.io/monfalim-outlook/icones/icone-80.png"/></bt:Images>
+      <bt:Urls><bt:Url id="pagina" DefaultValue="https://quintademonfalim.github.io/monfalim-outlook/dashboard/outlook.html"/></bt:Urls>
+      <bt:ShortStrings><bt:String id="grupo" DefaultValue="Quinta de Monfalim"/><bt:String id="botao" DefaultValue="Dashboard"/></bt:ShortStrings>
+      <bt:LongStrings><bt:String id="ajuda" DefaultValue="Abre o dashboard operacional: emails pendentes e calendário da Quinta."/></bt:LongStrings>
+    </Resources>
+    <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides/1.1" xsi:type="VersionOverridesV1_1">
+    <Requirements><bt:Sets DefaultMinVersion="1.5"><bt:Set Name="Mailbox"/></bt:Sets></Requirements>
+    <Hosts><Host xsi:type="MailHost"><DesktopFormFactor>
+      <SupportsSharedFolders>true</SupportsSharedFolders>
+      <ExtensionPoint xsi:type="MessageReadCommandSurface">
+        <OfficeTab id="TabDefault"><Group id="grupoDashboard"><Label resid="grupo"/>
+          <Control xsi:type="Button" id="botaoDashboard"><Label resid="botao"/>
+            <Supertip><Title resid="botao"/><Description resid="ajuda"/></Supertip>
+            <Icon><bt:Image size="16" resid="i16"/><bt:Image size="32" resid="i32"/><bt:Image size="80" resid="i80"/></Icon>
+            <Action xsi:type="ShowTaskpane"><SourceLocation resid="pagina"/><SupportsPinning>true</SupportsPinning></Action>
+          </Control></Group></OfficeTab>
+      </ExtensionPoint>
+    </DesktopFormFactor></Host></Hosts>
+    <Resources>
+      <bt:Images><bt:Image id="i16" DefaultValue="https://quintademonfalim.github.io/monfalim-outlook/icones/icone-16.png"/><bt:Image id="i32" DefaultValue="https://quintademonfalim.github.io/monfalim-outlook/icones/icone-32.png"/><bt:Image id="i80" DefaultValue="https://quintademonfalim.github.io/monfalim-outlook/icones/icone-80.png"/></bt:Images>
+      <bt:Urls><bt:Url id="pagina" DefaultValue="https://quintademonfalim.github.io/monfalim-outlook/dashboard/outlook.html"/></bt:Urls>
+      <bt:ShortStrings><bt:String id="grupo" DefaultValue="Quinta de Monfalim"/><bt:String id="botao" DefaultValue="Dashboard"/></bt:ShortStrings>
+      <bt:LongStrings><bt:String id="ajuda" DefaultValue="Abre o dashboard operacional: emails pendentes e calendário da Quinta."/></bt:LongStrings>
+    </Resources>
+    </VersionOverrides></VersionOverrides>
+</OfficeApp>
